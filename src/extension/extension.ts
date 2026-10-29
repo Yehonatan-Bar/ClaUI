@@ -33,6 +33,7 @@ import { WorkspaceAccessGuardService } from './workspace-access-guard/WorkspaceA
 import { BridgeProviderService } from './bridge/BridgeProviderService';
 import { WhatsNewService, wireWhatsNew } from './whatsnew/WhatsNewService';
 import { RemoteControlService } from './remote-control/RemoteControlService';
+import { registerClaudeRemoteCommands } from './claude-remote/claudeRemoteCommands';
 
 let tabManager: TabManager;
 let outputChannel: vscode.OutputChannel;
@@ -295,6 +296,9 @@ export function activate(context: vscode.ExtensionContext): void {
       log(`[WhatsNew] Disabled - failed to wire: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
+  // Remote Control (Phone & Web): palette commands for the active chat tab
+  // (each SessionTab owns its own Remote Control state).
+  registerClaudeRemoteCommands(context, tabManager);
   // Propagate settings changes to all existing tabs at runtime
   secretProtectionService.onDidChangeSettings(() => {
     tabManager.refreshSecretProtectionForAllTabs();

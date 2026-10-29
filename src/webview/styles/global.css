@@ -11915,6 +11915,185 @@ html, body, #root {
   background: rgba(88, 166, 255, 0.12);
 }
 
+/* --- Remote Control (Phone & Web) button + popover --- */
+.claude-remote-wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.claude-remote-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--vscode-descriptionForeground, #9aa0a6);
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+  flex-shrink: 0;
+}
+
+.claude-remote-btn:hover {
+  opacity: 1;
+  color: var(--vscode-textLink-foreground, #3794ff);
+  background: rgba(88, 166, 255, 0.12);
+}
+
+.claude-remote-btn--connecting,
+.claude-remote-btn--connected,
+.claude-remote-btn--reconnecting,
+.claude-remote-btn--offline,
+.claude-remote-btn--disconnecting,
+.claude-remote-btn--error {
+  opacity: 1;
+}
+
+.claude-remote-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  transition: filter 0.15s ease;
+}
+
+/* Off: a muted lime; full color on hover and while Remote Control is on. */
+.claude-remote-btn--off .claude-remote-icon {
+  filter: grayscale(0.45);
+}
+
+.claude-remote-btn--off:hover .claude-remote-icon {
+  filter: none;
+}
+
+.claude-remote-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vscode-descriptionForeground, #9aa0a6);
+  box-shadow: 0 0 0 1px var(--vscode-editor-background, #1e1e1e);
+}
+
+.claude-remote-dot--live {
+  background: var(--vscode-testing-iconPassed, #3fb950);
+}
+
+.claude-remote-dot--busy {
+  background: var(--vscode-editorWarning-foreground, #d29922);
+  animation: claudeRemotePulse 1.2s ease-in-out infinite;
+}
+
+.claude-remote-dot--paused {
+  background: var(--vscode-editorWarning-foreground, #d29922);
+}
+
+.claude-remote-dot--error {
+  background: var(--vscode-editorError-foreground, #f85149);
+}
+
+@keyframes claudeRemotePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.claude-remote-popover {
+  position: absolute;
+  bottom: 28px;
+  right: 0;
+  width: 280px;
+  background: var(--vscode-editorWidget-background, #252526);
+  border: 1px solid var(--vscode-editorWidget-border, #454545);
+  border-radius: 6px;
+  padding: 10px 12px;
+  z-index: 9999;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.3);
+  animation: vitalsPopIn 0.15s ease-out;
+  font-size: 12px;
+  color: var(--vscode-foreground);
+}
+
+.claude-remote-popover-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.claude-remote-popover-detail {
+  color: var(--vscode-descriptionForeground, #9aa0a6);
+  line-height: 1.4;
+  margin-bottom: 6px;
+}
+
+.claude-remote-popover-meta {
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground, #9aa0a6);
+  margin-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claude-remote-popover-link {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+  color: var(--vscode-textLink-foreground, #3794ff);
+  background: rgba(88, 166, 255, 0.08);
+  border-radius: 4px;
+  padding: 4px 6px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claude-remote-popover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.claude-remote-action {
+  padding: 3px 8px;
+  font-size: 11px;
+  border-radius: 4px;
+  border: 1px solid var(--vscode-button-border, rgba(255, 255, 255, 0.12));
+  background: var(--vscode-button-secondaryBackground, #3a3d41);
+  color: var(--vscode-button-secondaryForeground, #ffffff);
+  cursor: pointer;
+}
+
+.claude-remote-action:hover {
+  background: var(--vscode-button-secondaryHoverBackground, #45494e);
+}
+
+.claude-remote-action--primary {
+  background: var(--vscode-button-background, #0e639c);
+  color: var(--vscode-button-foreground, #ffffff);
+}
+
+.claude-remote-action--primary:hover {
+  background: var(--vscode-button-hoverBackground, #1177bb);
+}
+
+.claude-remote-action--danger {
+  color: var(--vscode-errorForeground, #f48771);
+}
+
+.claude-remote-popover-note {
+  font-size: 10.5px;
+  color: var(--vscode-descriptionForeground, #9aa0a6);
+  opacity: 0.85;
+  line-height: 1.35;
+}
+
 .help-panel-overlay {
   position: fixed;
   inset: 0;

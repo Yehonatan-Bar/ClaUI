@@ -39,6 +39,8 @@ The-Complete-Guide-to-Building-Skill-for-Claude.pdf
 # Unreferenced assets and internal artifacts (the manifest icon is images/icon.png).
 images/output-onlinepngtools.png
 images/image.png
+# Source art for src/webview/assets/lime-icon.png (inlined into webview.js).
+images/Lime.jpeg
 IMPLEMENTATION_COMPLETE.md
 MAX_SCAN_BYTES
 html/**

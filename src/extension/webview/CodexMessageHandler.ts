@@ -1134,6 +1134,18 @@ export class CodexMessageHandler {
           void vscode.commands.executeCommand('claudeMirror.whatsNew.resync', this.tabId);
           break;
 
+        // Remote Control (Phone & Web) is a Claude Code feature: tell the button to stay hidden.
+        case 'claudeRemoteRequestState':
+        case 'claudeRemoteEnable':
+          this.webview.postMessage({
+            type: 'claudeRemoteState',
+            supported: false,
+            status: 'off',
+            sessionUrl: null,
+            error: null,
+          });
+          break;
+
         case 'setGroupCollapsed':
           void vscode.commands.executeCommand(
             'claudeMirror.groups.setCollapsed', msg.groupId, msg.collapsed);

@@ -22,6 +22,7 @@ import type {
   WebviewTabSummary,
   WorktreeActionResultMessage,
   WhatsNewAnnouncement,
+  ClaudeRemoteStateMessage,
 } from '../../extension/types/webview-messages';
 import type {
   WorktreeWithSessions,
@@ -420,6 +421,10 @@ export interface AppState {
   // an update (or by the "ClaUi: What's New" command). Empty = hidden.
   whatsNewItems: WhatsNewAnnouncement[];
   whatsNewVersion: string;
+
+  // Remote Control (Phone & Web): whether THIS tab's session is shared with
+  // claude.ai/code and the Claude app. Null until the first state message.
+  claudeRemoteState: ClaudeRemoteStateMessage | null;
 
   // Usage widget
   usageWidgetEnabled: boolean;
@@ -946,6 +951,7 @@ export interface AppState {
   setUsageWidgetEnabled: (enabled: boolean) => void;
   setRestoreSessionsEnabled: (enabled: boolean) => void;
   setWhatsNewState: (items: WhatsNewAnnouncement[], currentVersion: string) => void;
+  setClaudeRemoteState: (state: ClaudeRemoteStateMessage | null) => void;
   setUsageData: (stats: UsageStat[], fetchedAt: number, error?: string) => void;
   setUsageLimitState: (state: { active: boolean; resetAtMs: number | null; resetDisplay: string; rawMessage: string | null }) => void;
   setUsageQueuedPromptState: (state: { queued: boolean; scheduledSendAtMs: number | null; summary: string | null }) => void;
@@ -1365,6 +1371,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   restoreSessionsEnabled: true,
   whatsNewItems: [],
   whatsNewVersion: '',
+  claudeRemoteState: null,
   usageStats: [],
   usageFetchedAt: null,
   usageError: undefined,
@@ -2837,6 +2844,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   setRestoreSessionsEnabled: (enabled) => set({ restoreSessionsEnabled: enabled }),
   setWhatsNewState: (items, currentVersion) =>
     set({ whatsNewItems: Array.isArray(items) ? items : [], whatsNewVersion: currentVersion ?? '' }),
+  setClaudeRemoteState: (claudeRemoteState) => set({ claudeRemoteState }),
 
   setUsageData: (stats, fetchedAt, error) =>
     set({ usageStats: stats, usageFetchedAt: fetchedAt, usageError: error }),

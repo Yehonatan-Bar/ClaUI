@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { execSync } from 'child_process';
-import { ClaudeProcessManager } from '../process/ClaudeProcessManager';
+import { ClaudeProcessManager, type ProcessEndedInfo, type ProcessSpawnedInfo } from '../process/ClaudeProcessManager';
 import { StreamDemux } from '../process/StreamDemux';
 import { ControlProtocol } from '../process/ControlProtocol';
 import { SessionNamer } from './SessionNamer';
@@ -50,6 +50,13 @@ import type { HandoffProvider, HandoffSourceSnapshot } from './handoff/HandoffTy
 import { BackgroundSession } from './BackgroundSession';
 import { MergeAssistantSession, type MergeAssistantStartOptions } from './MergeAssistantSession';
 import { remoteControlTap } from '../remote-control/RemoteControlTap';
+import { TabRemoteControl } from '../claude-remote/tabRemoteControl';
+import { remoteSessionTitle } from '../claude-remote/claudeRemoteLogic';
+import {
+  confirmRemoteControlConsent,
+  copyRemoteSessionLink,
+  openRemoteSessionLink,
+} from '../claude-remote/claudeRemoteCommands';
 import {
   ReviewLoopOrchestrator,
   CodexReviewerSession,
@@ -84,6 +91,8 @@ export class SessionTab implements WebviewBridge {
   readonly tabNumber: number;
 
   private readonly processManager: ClaudeProcessManager;
+  /** Remote Control (Phone & Web): shares THIS tab's session with claude.ai/code and the Claude app. */
+  private readonly remoteControl: TabRemoteControl;
   private readonly demux: StreamDemux;
   private readonly control: ControlProtocol;
   private readonly messageHandler: MessageHandler;
@@ -301,6 +310,23 @@ export class SessionTab implements WebviewBridge {
 
     // Instantiate per-tab components
     this.processManager = new ClaudeProcessManager(context);
+    this.remoteControl = new TabRemoteControl({
+      unsupportedReason: () => this.remoteControlUnsupportedReason(),
+      ensureProcessRunning: () => this.ensureRunningForRemoteControl(),
+      conversationId: () => this.processManager.currentSessionId,
+      accountKey: () => this.claudeConfigDir ?? 'default',
+      sessionTitle: () => remoteSessionTitle(this.baseTitle),
+      sendRemoteControl: (generation, request) =>
+        this.processManager.sendControlRequest({ subtype: 'remote_control', ...request }, { generation, timeoutMs: 60_000 }),
+      confirmFirstUse: () => confirmRemoteControlConsent(context),
+      setTimer: (ms, callback) => {
+        const timer = setTimeout(callback, ms);
+        return () => clearTimeout(timer);
+      },
+      now: () => Date.now(),
+      publish: (state) => this.postMessage(state),
+      log: (message) => this.log(`[Tab ${this.tabNumber}] ${message}`),
+    });
     this.demux = new StreamDemux();
     this.control = new ControlProtocol(this.processManager);
     this.messageHandler = new MessageHandler(
@@ -534,6 +560,99 @@ export class SessionTab implements WebviewBridge {
 
   getProvider(): ProviderId {
     return this.isHappyCliSession() ? 'remote' : 'claude';
+  }
+
+  // --- Remote Control (Phone & Web) ---
+
+  enableRemoteControl(): void {
+    void this.remoteControl.enable();
+  }
+
+  disableRemoteControl(): void {
+    this.remoteControl.disable();
+  }
+
+  isRemoteControlActive(): boolean {
+    return this.remoteControl.isActive();
+  }
+
+  copyRemoteControlLink(): Promise<void> {
+    return copyRemoteSessionLink(this.remoteControl.getSessionUrl());
+  }
+
+  openRemoteControlLink(): Promise<void> {
+    return openRemoteSessionLink(this.remoteControl.getSessionUrl());
+  }
+
+  sendRemoteControlState(): void {
+    this.postMessage(this.remoteControl.getSnapshot());
+  }
+
+  /** Remote Control needs the real Claude Code CLI (not Happy or a bridge backend). */
+  private remoteControlUnsupportedReason(): string | null {
+    if (this.kind === 'search') {
+      return 'Remote Control is not available in Smart Search tabs.';
+    }
+    if (this.cliPathOverride) {
+      return 'Remote Control works with Claude Code models only, not with Happy or bridge models.';
+    }
+    return null;
+  }
+
+  /**
+   * Make sure this tab's CLI is running so Remote Control can attach to it.
+   * Resumes the tab's own conversation; never starts an unrelated one.
+   */
+  private async ensureRunningForRemoteControl(): Promise<void> {
+    if (this.disposed) {
+      throw new Error('This chat tab is closed.');
+    }
+    // Another path (silent resume, lazy wake, cancel auto-resume) may already be
+    // starting the CLI: wait for it instead of spawning a second process.
+    const inFlightStart = this.processManager.pendingStart;
+    if (inFlightStart) {
+      await inFlightStart.catch(() => undefined);
+    }
+    if (this.processManager.isRunning) {
+      return;
+    }
+    if (this.deferredFirstStartArmed) {
+      await this.ensureStarted();
+      return;
+    }
+    if (this.hibernatedLightFlag) {
+      await this.wakeFromHibernation('remote-control');
+      return;
+    }
+    const sessionId = this.pendingResumeSessionId ?? this.processManager.currentSessionId ?? this.lastKnownSessionId;
+    if (!sessionId) {
+      throw new Error('Send a message in this chat first, then turn on Remote Control.');
+    }
+    this.log(`[Tab ${this.tabNumber}] Remote Control: resuming session ${sessionId.slice(0, 8)}`);
+    // This resume takes over from any armed lazy-wake / silent-resume cycle.
+    this.supersedeSleepLifecycle('remote-control');
+    await this.processManager.start({
+      resume: sessionId,
+      skipReplay: true,
+      ...this.resumeSpawnModelOption(),
+      cwd: this.getEffectiveCwd(),
+      appendSystemPrompt: this.appendSystemPrompt ?? undefined,
+      allowedTools: this.allowedTools ?? undefined,
+      ...this.claudeAccountProcessOptions(),
+    });
+    // In pipe mode the CLI emits system/init only after the first stdin message.
+    this.processManager.seedSessionId(sessionId);
+    // A crash may have posted sessionEnded (input disabled): reconnect the UI.
+    // No isResume: the webview keeps its history and shows no resume state.
+    this.postMessage({
+      type: 'sessionStarted',
+      sessionId,
+      model: this.processManager.configuredModel,
+      provider: this.getProvider(),
+      tabKind: this.kind,
+      claudeAccountProfileId: this.claudeAccountProfileId,
+      claudeAccountProfileLabel: this.claudeAccountProfile?.label ?? null,
+    });
   }
 
   getCliPathOverride(): string | null {
@@ -902,6 +1021,8 @@ export class SessionTab implements WebviewBridge {
       !this.hibernatedLightFlag &&
       !this.silentResumeArmedFlag &&
       !this.isPendingLazyResume &&
+      // Remote Control: the phone cannot wake a hibernated tab.
+      !this.remoteControl.isActive() &&
       this.processManager.isRunning &&
       !!(this.processManager.currentSessionId ?? this.lastKnownSessionId) &&
       !this.hasBackgroundActivity()
@@ -1867,6 +1988,7 @@ export class SessionTab implements WebviewBridge {
       return;
     }
     this.disposed = true;
+    this.remoteControl.dispose();
     this.messageHandler.dispose();
     this.stopThinkingAnimation();
     this.resolveAssistantReplyWaiters(false);
@@ -2777,6 +2899,10 @@ export class SessionTab implements WebviewBridge {
     const cpToolNames = new Map<number, string>();
     const cpToolInputs = new Map<number, string>();
 
+    // Remote Control follows every CLI (re)spawn: reattach on resume, pause on exit.
+    this.processManager.on('spawned', (info: ProcessSpawnedInfo) => this.remoteControl.handleProcessStarted(info));
+    this.processManager.on('ended', (info: ProcessEndedInfo) => this.remoteControl.handleProcessEnded(info));
+
     this.processManager.on('event', (event: CliOutputEvent) => {
       let detail = event.type;
       if ('subtype' in event) {
@@ -2877,6 +3003,14 @@ export class SessionTab implements WebviewBridge {
       // Silent-resume: detect successful resume spawn via system/init.
       if (event.type === 'system' && event.subtype === 'init' && this.silentResumeInFlight) {
         this.handleSilentResumeReady(event.session_id, tabLog);
+      }
+      // Remote Control connection state (ready | connected | disconnected | failed).
+      if (event.type === 'system' && event.subtype === 'bridge_state') {
+        const bridgeEvent = event as unknown as { state?: unknown; detail?: unknown };
+        this.remoteControl.handleBridgeState(
+          String(bridgeEvent.state ?? ''),
+          typeof bridgeEvent.detail === 'string' ? bridgeEvent.detail : undefined,
+        );
       }
       // Context compaction finished (manual /compact or the CLI's auto-compact).
       // Forwarded directly (like handleResultEvent) since the generic demux

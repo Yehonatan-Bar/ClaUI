@@ -293,6 +293,13 @@ All commands are registered under the `claudeMirror.*` namespace in `package.jso
 - **EN:** Deletes the folder, prompting whether to cascade-delete its tabs or reparent them to the top level.
 - **HE:** מוחק את התיקייה, ושואל אם למחוק גם את הלשוניות שבה או להעבירן לרמה העליונה.
 
+## Remote Control (Phone & Web) / שליטה מרחוק (טלפון ודפדפן)
+
+### `claudeMirror.claudeRemote.toggle` / `.copyLink` / `.openLink` — "ClaUi: Remote Control (Phone & Web): Turn On/Off for This Chat / Copy Session Link / Open Session in Browser"
+- **Tooltip:** Continue this chat from your phone or claude.ai/code
+- **EN:** Palette versions of the lime button in the status bar, acting on the active chat tab: share its Claude session with the Claude app and claude.ai/code (or stop sharing), copy its session link, or open it in the browser.
+- **HE:** גרסאות לוח הפקודות של כפתור הליים בשורת המצב, על לשונית הצ'אט הפעילה: שיתוף הסשן שלה עם אפליקציית Claude ו-claude.ai/code (או הפסקת השיתוף), העתקת קישור הסשן, או פתיחתו בדפדפן.
+
 ---
 
 # Part 2 — Status Bar / חלק 2 — שורת המצב
@@ -347,6 +354,7 @@ All commands are registered under the `claudeMirror.*` namespace in `package.jso
 | Usage metric | Usage Data | Open the subscription usage popover. | פתח את חלונית נתוני השימוש במנוי. |
 | Usage ↻ | Refresh | Refresh usage data. | רענן את נתוני השימוש. |
 | Show/Hide strip | Show/Hide context strip | Toggle the context-usage strip above the input. | הפעל/כבה את פס ניצול-ההקשר מעל הקלט. |
+| Remote Control (lime icon) | Remote Control: continue THIS chat from your phone or claude.ai/code | One click shares this tab's Claude session with the Claude app (Code tab) and claude.ai/code: the same conversation continues there and phone messages appear here. Green dot = live; click for the link (Open / Copy) or Turn off. Survives restarts; shared tabs never hibernate. Claude tabs only; needs a claude.ai login. | לחיצה אחת משתפת את סשן ה-Claude של הלשונית עם אפליקציית Claude (לשונית Code) ו-claude.ai/code: אותה שיחה ממשיכה שם והודעות מהטלפון מופיעות כאן. נקודה ירוקה = מחובר; לחיצה מציגה קישור (פתיחה / העתקה) או כיבוי. שורד הפעלות מחדש; לשונית משותפת לא נכנסת לשינה. ללשוניות Claude בלבד; דורש חשבון claude.ai. |
 | Session clock | Claude active processing time… | Live timer of active processing since first prompt. | טיימר חי של זמן עיבוד פעיל מאז הפקודה הראשונה. |
 | MCP chip | Open MCP inventory | Open the MCP servers panel. | פתח את פאנל שרתי ה-MCP. |
 | Send capsule manually | Copy capsule prompt for manual send | (Handoff fallback) copy the context capsule to send by hand. | (גיבוי handoff) העתק את קפסולת ההקשר לשליחה ידנית. |

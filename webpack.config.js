@@ -55,6 +55,11 @@ module.exports = [
           test: /\.css$/,
           use: ['style-loader', 'css-loader'],
         },
+        {
+          // Small UI images are inlined as data: URIs (allowed by the webview CSP img-src).
+          test: /\.png$/,
+          type: 'asset/inline',
+        },
       ],
     },
     devtool: 'nosources-source-map',

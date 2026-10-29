@@ -101,6 +101,13 @@ export interface WebviewBridge {
   getProvider?(): ProviderId;
   getClaudeAccountProfile?(): ClaudeAccountProfile | null;
   getClaudeConfigDir?(): string | null;
+  /** Remote Control (Phone & Web): share this tab's session with claude.ai/code and the Claude app. */
+  enableRemoteControl?(): void;
+  disableRemoteControl?(): void;
+  copyRemoteControlLink?(): Promise<void>;
+  openRemoteControlLink?(): Promise<void>;
+  /** Post this tab's current Remote Control state to its webview. */
+  sendRemoteControlState?(): void;
   /** Start a btw background session (fork from current, send first message) */
   startBtwSession?(promptText: string): void;
   /** Send a follow-up message in the active btw session */
@@ -2579,6 +2586,29 @@ export class MessageHandler {
 
         case 'whatsNewRequestState':
           void vscode.commands.executeCommand('claudeMirror.whatsNew.resync', this.tabId);
+          break;
+
+        // Remote Control (Phone & Web): shares THIS tab's session (SessionTab owns the state)
+        case 'claudeRemoteEnable':
+          this.log('[ClaudeRemote] Enable requested');
+          this.webview.enableRemoteControl?.();
+          break;
+
+        case 'claudeRemoteDisable':
+          this.log('[ClaudeRemote] Disable requested');
+          this.webview.disableRemoteControl?.();
+          break;
+
+        case 'claudeRemoteCopyLink':
+          void this.webview.copyRemoteControlLink?.();
+          break;
+
+        case 'claudeRemoteOpenLink':
+          void this.webview.openRemoteControlLink?.();
+          break;
+
+        case 'claudeRemoteRequestState':
+          this.webview.sendRemoteControlState?.();
           break;
 
         case 'setGroupCollapsed':

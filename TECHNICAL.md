@@ -57,6 +57,10 @@ claude-code-mirror/
 |   |   |   +-- whatsNewCore.ts           #   Orchestration behind injected ports (queue, fan-out, toast routing)
 |   |   |   +-- toastReceipt.ts           #   Exclusive receipt file: toast at-most-once across VS Code windows
 |   |   |   +-- WhatsNewService.ts        #   VS Code adapter + wireWhatsNew() (commands, TabManager hookup)
+|   |   +-- claude-remote/                #   Remote Control (Phone & Web): share a chat tab's own session with claude.ai/code
+|   |   |   +-- tabRemoteControl.ts       #   Pure per-tab state machine (serialized enable/disable, reattach, recovery)
+|   |   |   +-- claudeRemoteLogic.ts      #   Pure: link validation, response parsing, session title
+|   |   |   +-- claudeRemoteCommands.ts   #   Consent modal, open/copy link, palette commands on the active tab
 |   |   +-- views/
 |   |   |   +-- TabGroupsTreeProvider.ts  #   Sidebar TreeView (folders + tabs + summary tooltips)
 |   |   |   +-- ProjectHistoryTreeProvider.ts # Sidebar TreeView: all on-disk history for the project, grouped by date
@@ -319,6 +323,9 @@ claude-code-mirror/
 |       +-- index.tsx                     #   React entry point
 |       +-- App.tsx                       #   Main app with welcome/chat/status (StatusBar extracted to components/StatusBar/)
 |       +-- tabNav.ts                     #   Pure grouped-rail tree builder (dedup/orphan/cycle-hardened, unit-tested)
+|       +-- assets/                       #   Small images inlined as data: URIs (webpack asset/inline for *.png)
+|       |   +-- lime-icon.png             #   Remote Control button icon (transparent 64px, from images/Lime.jpeg)
+|       |   +-- assets.d.ts               #   `declare module '*.png'` (default export = data URI)
 |       +-- state/store.ts               #   Zustand state management, including DLP status/audit/compliance UI state
 |       +-- store/
 |       |   +-- auditSlice.ts             #   Audit panel state helpers and last-event tracking
@@ -555,9 +562,11 @@ claude-code-mirror/
     +-- PARTICLE_ACCELERATOR.md                    #   Local command output compression feature
     +-- SECRET_PROTECTION_BROKER.md      #   Multi-boundary DLP broker, scanners, policy, enforcement, UI
     +-- DLP_SETUP.md                     #   Secret Protection setup and validation guide
+    +-- CLAUI_TRAINING_GUIDE.md          #   Hebrew training guide for external dev teams (productivity + SPA/DLP/WAG/PA safe-usage)
     +-- MARKDOWN_RENDERING.md            #   Markdown rendering pipeline (marked + DOMPurify)
     +-- MCP_SUPPORT.md                  #   Implemented MCP visibility + management model
     +-- REMOTE_CONTROL_MCP.md           #   Remote Control (MCP server + HTTP API + CLI that control ClaUi from outside)
+    +-- CLAUDE_REMOTE_CONTROL.md        #   Remote Control (Phone & Web): share a chat tab's session with the Claude app / claude.ai/code
     +-- AI_AGENT_INTEGRATION.md         #   User/agent-facing guide to connecting AI agents (the only file of this folder shipped in the VSIX)
     +-- Archive/plans/MCP_SUPPORT_PLAN.md #  (archived) MCP product, UX, and architecture roadmap for ClaUi
     +-- MESSAGE_TRANSLATION.md           #   Hebrew translation via Sonnet CLI
@@ -663,6 +672,9 @@ Workstream Map parity: `CodexMessageHandler` receives the shared `WorkstreamMana
 
 **Remote Control (MCP)** - Zero-setup control of ClaUi for agents, MCP clients (Claude Code, Claude Desktop, Cursor, Codex, VS Code) and scripts: ~45 tools for tabs, prompts with wait-for-reply, transcripts, approvals/questions, model/permission/effort, history, folders, settings, commands, events, plus a policy-checked `dispatch_ui_action`. Every activation installs stable launchers + Node/Python clients + `connection.json`/`CONNECT.md` in `~/.claui/remote-control` and registers the server with VS Code's MCP registry. Each window's localhost token-authenticated server (`/mcp` + `/api/*`) starts on the first client request (`claudeMirror.remoteControl.mode`: auto/on/off). Agents asked how to connect find the answer in shipped docs (README, `llms.txt`, `AI_AGENT_INTEGRATION.md`, `~/.claui/README.md`). Tests: `npm run test:remote-control`.
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/REMOTE_CONTROL_MCP.md`
+
+**Remote Control (Phone & Web)** - Lime button in the status bar (and `ClaUi: Remote Control (Phone & Web): ...` commands) that shares the chat tab's OWN Claude session with the Claude app and claude.ai/code via the stream-json `remote_control` control request (as the official extension's `/remote-control`); reattaches the same remote session after every CLI respawn, keeps shared tabs out of hibernation, Claude tabs only, MCP access blocked. Tests: `npm run test:claude-remote`.
+> Detail: `Kingdom_of_Claudes_Beloved_MDs/CLAUDE_REMOTE_CONTROL.md`
 
 **SessionNamer** - Spawns a one-shot `claude -p` process using Haiku to generate a 1-3 word tab name from the user's first message. Matches the language of the message (Hebrew/English). 10-second timeout, sanitized output, all errors silently logged.
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/SESSION_NAMER.md`
@@ -863,6 +875,9 @@ Workstream Map parity: `CodexMessageHandler` receives the shared `WorkstreamMana
 
 **Workspace Access Guard (WAG)** -- Hook-based filesystem boundary enforcer that prevents AI coding agents (Claude Code and Codex) from reading, writing, or searching files outside user-approved working folders or inside organization-denied folders (credential stores, browser profiles, SSH keys, cloud configs). Claude coverage uses PreToolUse hooks; Codex coverage uses PreToolUse hooks plus a Bash PermissionRequest hook. WAG entries are installed BEFORE SPA and PA hooks. Architecture: Windows path normalizer handles Git Bash `/c/`, WSL `/mnt/c/`, `%ENV%`, `$ENV`, `~`, relative paths, and symlinks/junctions; segment-aware containment uses `path.win32.relative()` (not prefix matching); command parser tokenizes Bash commands and classifies 10 access kinds (recursive-file-read, file-write, git-operation, network-or-exfiltration, unknown-file-access, etc.); two-layer policy: user-allowed roots + organization-denied roots (deny always wins), including wildcard denied roots and deny-by-default when no allowed roots exist. Runtime hooks load the complete `runtime-enabled.json` settings snapshot and apply env overrides for hook-time toggles; direct file tool requests with no parseable path fail closed. Organization policy loads from `C:\ProgramData\ClaUi\workspace-access-guard.policy.json` with 20 built-in Windows denied roots as fallback. JSONL audit logging records denied/audit decisions without file contents. Extension-side: `WorkspaceAccessGuardService` manages lifecycle, hook installation, user roots store, org policy loader, test helpers, and env injection through `SessionTab`/`CodexSessionTab` process managers. UI: Dashboard Tools tab card for enable/mode, allowed roots, org policy status, audit preview, and path/command testing. Configurable via `claudeMirror.workspaceAccessGuard.*` (14 settings). Tests: `tests/workspace-access-guard/*`.
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/WORKSPACE_ACCESS_GUARD.md`
+
+**ClaUi Training Guide (Hebrew)** -- User-facing training document for external development teams (Codex / Claude Code / Copilot users): what ClaUi is, high-level architecture, key productivity features, the four protection layers (WAG -> SPA -> PA hook order, plus the DLP Secret Protection Broker), recommended team settings and rollout order, real-work scenarios, safe-usage do/don't rules, practical tips, and known coverage limits (Copilot and Bridge providers are not covered by ClaUi hooks).
+> Detail: `Kingdom_of_Claudes_Beloved_MDs/CLAUI_TRAINING_GUIDE.md`
 
 **Workstream Map** -- Subway-map style visualization that groups sessions into logical workstreams (coherent threads of work with a goal, status, and history). AI-powered classification pipeline: scoped to open-tab sessions + last 3 days, heuristic pre-clustering (git branch, file overlap Jaccard, temporal proximity), then Sonnet classification via stdin-piped CLI call. Explicit external folder import lets the user enter a folder path and digest supported documents (`md/txt/json/yaml/html/xml/docx`, capped) into a dashed `external_folder` workstream with source-file evidence; normal reclassification preserves those imported workstreams. Stations represent meaningful events (milestones, decisions, blockers, discoveries). SVG deterministic lane layout with visual encodings for status, confidence, type. Layers: Current State, Resume View, Plan Overlay, Resolve Mode. Backend: `WorkstreamManager` orchestrator + 14 service classes. Frontend includes `UserPortfolioView`, `PortfolioProjectMap`, `ProjectMapView`, and shared SVG primitives. Claude and Codex tabs both route Workstream Map/Portfolio messages through the shared manager. Includes **User Portfolio View** (cross-project): `UserPortfolioManager` + `UserPortfolioStore` use `globalState` for cross-workspace persistence; project health scoring (healthy/needs_attention/blocked/stale), cross-project resume recommendations, path validation for deleted projects, and a stacked full-map overview that renders every cached project workstream with simple project separators. Portfolio auto-open is suppressed for unclassified current workspaces so the empty Project Map remains available for first classification. Commands: `claudeMirror.openWorkstreamMap`, `claudeMirror.openWorkstreamPortfolio`.
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/WORKSTREAM_MAP.md`

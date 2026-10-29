@@ -228,6 +228,27 @@ export interface InitializeControlRequest {
   };
 }
 
+/**
+ * Turn Remote Control (claude.ai/code and the Claude app) on or off for the
+ * running session. Same request the Agent SDK's remoteControl() sends. The
+ * success reply carries session_url / bridge_session_id; the CLI then emits
+ * system/bridge_state events (ready, connected, disconnected, failed).
+ */
+export interface RemoteControlControlRequest {
+  type: 'control_request';
+  request_id: string;
+  request: {
+    subtype: 'remote_control';
+    enabled: boolean;
+    /** Session title in the claude.ai session list. */
+    name?: string;
+    /** Rejoin this existing remote session (after a CLI respawn) instead of creating one. */
+    reattach_session_id?: string;
+    /** Do not archive the remote session when the process exits (ClaUi respawns the CLI often). */
+    keep_session_on_exit?: boolean;
+  };
+}
+
 /** Decision returned to the CLI for a can_use_tool request. */
 export type PermissionResult =
   | { behavior: 'allow'; updatedInput: Record<string, unknown> }
@@ -246,6 +267,7 @@ export interface ControlResponseMessage {
 export type CliInputMessage =
   | UserInputMessage
   | InitializeControlRequest
+  | RemoteControlControlRequest
   | ControlResponseMessage;
 
 // --- Control protocol messages received FROM the CLI ---

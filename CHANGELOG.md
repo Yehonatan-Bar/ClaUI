@@ -1,5 +1,16 @@
 # ClaUi - Changelog
 
+## v0.1.249 - 2026-10-29
+
+**Feature: Remote Control (Phone & Web)**
+
+- New lime icon in the status bar (bottom right, next to Help). One click shares THIS chat tab's own Claude session with the Claude mobile app (Code tab) and claude.ai/code: the same conversation continues there, messages typed on the phone run in the tab's CLI on this computer and appear in the ClaUi chat. Same mechanism as `/remote-control` in the official Claude Code extension (the CLI's `remote_control` control request)
+- First use shows a one-time confirmation. While shared, a green dot shows on the icon; clicking it opens the session link (Open in browser / Copy link) and Turn off. Remote sessions are titled with the tab name
+- Survives ClaUi's CLI restarts (model switch, cancel, MCP restart, hibernation wake, crash recovery): the tab rejoins the same remote session. A new conversation (/clear, fork) or an account switch gets a new remote session. A shared tab is never auto-hibernated, and a CLI that dies while shared is restarted automatically (at most 3 times in 10 minutes)
+- Claude tabs only (hidden in Codex, bridge-model and Happy tabs). Requires a claude.ai login (Pro, Max, Team or Enterprise), not an API key; the CLI's reason is shown when it refuses. Palette: `ClaUi: Remote Control (Phone & Web): Turn On/Off for This Chat / Copy Session Link / Open Session in Browser`. The ClaUi MCP Remote Control API cannot turn it on, off or read the link
+- Control requests to the CLI now get matched replies (timeouts, failure on process end); the process manager reports `spawned` / `ended` per CLI process
+- Tests: `npm run test:claude-remote`
+
 ## v0.1.248 - 2026-10-25
 
 **Fix: Codex tabs that never answered (GitHub issue #15)**

@@ -206,6 +206,36 @@
    "fields": []
   },
   {
+   "type": "claudeRemoteCopyLink",
+   "interface": "ClaudeRemoteCopyLinkRequest",
+   "fields": [],
+   "doc": "Copy this tab's claude.ai session link to the clipboard."
+  },
+  {
+   "type": "claudeRemoteDisable",
+   "interface": "ClaudeRemoteDisableRequest",
+   "fields": [],
+   "doc": "Turn off Remote Control for this tab's session (the chat keeps running locally)."
+  },
+  {
+   "type": "claudeRemoteEnable",
+   "interface": "ClaudeRemoteEnableRequest",
+   "fields": [],
+   "doc": "--- Remote Control (Phone & Web): continue THIS chat in the Claude app / claude.ai/code --- Turn on Remote Control for this tab's session (or retry / reconnect after an error or pause)."
+  },
+  {
+   "type": "claudeRemoteOpenLink",
+   "interface": "ClaudeRemoteOpenLinkRequest",
+   "fields": [],
+   "doc": "Open this tab's claude.ai session link in the browser."
+  },
+  {
+   "type": "claudeRemoteRequestState",
+   "interface": "ClaudeRemoteRequestStateRequest",
+   "fields": [],
+   "doc": "Sent on every webview mount to receive this tab's Remote Control state."
+  },
+  {
    "type": "clearSession",
    "interface": "ClearSessionRequest",
    "fields": [
@@ -3131,6 +3161,36 @@
      "optional": false
     }
    ]
+  },
+  {
+   "type": "claudeRemoteState",
+   "interface": "ClaudeRemoteStateMessage",
+   "fields": [
+    {
+     "name": "supported",
+     "type": "boolean",
+     "optional": false,
+     "doc": "False for tabs that cannot use Remote Control (Codex, bridge providers, Happy)."
+    },
+    {
+     "name": "status",
+     "type": "'off' | 'connecting' | 'connected' | 'reconnecting' | 'offline' | 'disconnecting' | 'error'",
+     "optional": false
+    },
+    {
+     "name": "sessionUrl",
+     "type": "string | null",
+     "optional": false,
+     "doc": "Validated https://claude.ai/code link of this chat's remote session; null when off."
+    },
+    {
+     "name": "error",
+     "type": "string | null",
+     "optional": false,
+     "doc": "User-facing reason when status is 'error' (or a pause note when 'offline')."
+    }
+   ],
+   "doc": "--- Remote Control (Phone & Web) --- Remote Control state of ONE tab's session (posted by that tab only). - off: not shared. connecting: first connect. connected: live on claude.ai/code and the Claude app. - reconnecting: the CLI restarted or the link dropped; ClaUi is rejoining the same remote session. - offline: still on, but the chat's CLI process is not running (reconnects when it restarts). -..."
   },
   {
    "type": "codexModelOptions",

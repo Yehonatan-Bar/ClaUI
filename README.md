@@ -41,6 +41,7 @@ Run multiple Claude conversations in parallel, each isolated in its own VS Code 
 - **Edit messages** -- edit any previous message and re-run from that point
 - **Clear session** -- wipe the conversation and start fresh without closing the tab
 - **Session discovery** -- discover and browse all sessions across the workspace
+- **Remote Control (Phone & Web)** -- click the lime icon in the status bar to continue THIS chat from the Claude mobile app or claude.ai/code: the same conversation, with code still running on your computer (requires a claude.ai login)
 
 ### Smart Input
 
@@ -177,6 +178,7 @@ Press `Ctrl+Shift+P` and type "ClaUi" to see all commands:
 | **Send Feedback** | Open the feedback / issue reporter |
 | **Discover All Sessions** | Scan and import all known sessions |
 | **Remote Control (MCP) Setup** | Turn on remote control and connect Claude Code / other MCP clients or scripts |
+| **Remote Control (Phone & Web): Turn On/Off for This Chat** | Continue the active chat from your phone or claude.ai/code |
 
 ---
 

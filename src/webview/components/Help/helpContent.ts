@@ -398,6 +398,16 @@ export const HELP_ENTRIES: HelpEntry[] = [
     detailEn: 'Deletes the folder, prompting whether to cascade-delete its tabs or reparent them to the top level.',
     detailHe: 'מוחק את התיקייה, ושואל אם למחוק גם את הלשוניות שבה או להעבירן לרמה העליונה.',
   },
+  {
+    id: 'commands-claude-remote',
+    section: 'commands',
+    name: 'ClaUi: Remote Control (Phone & Web): Turn On/Off for This Chat / Copy Session Link / Open Session in Browser',
+    tooltip: 'Continue this chat from your phone or claude.ai/code',
+    detailEn:
+      'Palette versions of the lime button in the status bar, acting on the active chat tab: share its Claude session with the Claude app and claude.ai/code (or stop sharing), copy its session link, or open it in the browser.',
+    detailHe:
+      "גרסאות לוח הפקודות של כפתור הליים בשורת המצב, על לשונית הצ'אט הפעילה: שיתוף הסשן שלה עם אפליקציית Claude ו-claude.ai/code (או הפסקת השיתוף), העתקת קישור הסשן, או פתיחתו בדפדפן.",
+  },
 
   // ===== Part 2 — Status Bar =====
   // Session group
@@ -670,6 +680,16 @@ export const HELP_ENTRIES: HelpEntry[] = [
     tooltip: 'Show/Hide context strip',
     detailEn: 'Toggle the context-usage strip above the input.',
     detailHe: 'הפעל/כבה את פס ניצול-ההקשר מעל הקלט.',
+  },
+  {
+    id: 'statusbar-remote-control-phone',
+    section: 'statusbar',
+    name: 'Remote Control (lime icon)',
+    tooltip: 'Remote Control: continue THIS chat from your phone or claude.ai/code',
+    detailEn:
+      "One click shares this tab's Claude session with the Claude mobile app (Code tab) and claude.ai/code: the same conversation continues there, messages from the phone appear here, and code keeps running on this computer. The first time, VS Code asks you to confirm. Green dot = live; click the icon for the session link (Open / Copy) or Turn off. It survives model switches, cancels and restarts by rejoining the same remote session; a shared tab is never hibernated. Claude tabs only; needs a claude.ai login (Pro, Max, Team or Enterprise), not an API key.",
+    detailHe:
+      'לחיצה אחת משתפת את סשן ה-Claude של הלשונית הזו עם אפליקציית Claude בטלפון (לשונית Code) ועם claude.ai/code: אותה שיחה ממשיכה שם, הודעות מהטלפון מופיעות כאן, והקוד ממשיך לרוץ על המחשב הזה. בפעם הראשונה VS Code מבקש אישור. נקודה ירוקה = מחובר; לחיצה על האייקון מציגה את קישור הסשן (פתיחה / העתקה) או כיבוי. השיתוף שורד החלפת מודל, ביטול והפעלה מחדש ומתחבר שוב לאותו סשן מרוחק; לשונית משותפת לא נכנסת לשינה. ללשוניות Claude בלבד; דורש התחברות לחשבון claude.ai (Pro, Max, Team או Enterprise), לא מפתח API.',
   },
   {
     id: 'statusbar-session-clock',

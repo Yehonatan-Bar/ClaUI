@@ -1292,6 +1292,33 @@ export interface WhatsNewRequestStateRequest {
   type: 'whatsNewRequestState';
 }
 
+// --- Remote Control (Phone & Web): continue THIS chat in the Claude app / claude.ai/code ---
+
+/** Turn on Remote Control for this tab's session (or retry / reconnect after an error or pause). */
+export interface ClaudeRemoteEnableRequest {
+  type: 'claudeRemoteEnable';
+}
+
+/** Turn off Remote Control for this tab's session (the chat keeps running locally). */
+export interface ClaudeRemoteDisableRequest {
+  type: 'claudeRemoteDisable';
+}
+
+/** Copy this tab's claude.ai session link to the clipboard. */
+export interface ClaudeRemoteCopyLinkRequest {
+  type: 'claudeRemoteCopyLink';
+}
+
+/** Open this tab's claude.ai session link in the browser. */
+export interface ClaudeRemoteOpenLinkRequest {
+  type: 'claudeRemoteOpenLink';
+}
+
+/** Sent on every webview mount to receive this tab's Remote Control state. */
+export interface ClaudeRemoteRequestStateRequest {
+  type: 'claudeRemoteRequestState';
+}
+
 export type WebviewToExtensionMessage =
   | GetCouncilSettingsRequest
   | SetCouncilSettingsMessage
@@ -1523,7 +1550,12 @@ export type WebviewToExtensionMessage =
   | SetReviewLoopMaxRoundsRequest
   | WhatsNewDismissRequest
   | WhatsNewOpenChangelogRequest
-  | WhatsNewRequestStateRequest;
+  | WhatsNewRequestStateRequest
+  | ClaudeRemoteEnableRequest
+  | ClaudeRemoteDisableRequest
+  | ClaudeRemoteCopyLinkRequest
+  | ClaudeRemoteOpenLinkRequest
+  | ClaudeRemoteRequestStateRequest;
 
 // --- Super Particle Accelerator (Webview -> Extension) ---
 export interface SuperParticleAcceleratorGetStatusRequest { type: 'superParticleAcceleratorGetStatus' }
@@ -3281,6 +3313,26 @@ export interface WhatsNewStateMessage {
   currentVersion: string;
 }
 
+// --- Remote Control (Phone & Web) ---
+
+/**
+ * Remote Control state of ONE tab's session (posted by that tab only).
+ * - off: not shared. connecting: first connect. connected: live on claude.ai/code and the Claude app.
+ * - reconnecting: the CLI restarted or the link dropped; ClaUi is rejoining the same remote session.
+ * - offline: still on, but the chat's CLI process is not running (reconnects when it restarts).
+ * - disconnecting: turning off. error: see `error`; the user can retry.
+ */
+export interface ClaudeRemoteStateMessage {
+  type: 'claudeRemoteState';
+  /** False for tabs that cannot use Remote Control (Codex, bridge providers, Happy). */
+  supported: boolean;
+  status: 'off' | 'connecting' | 'connected' | 'reconnecting' | 'offline' | 'disconnecting' | 'error';
+  /** Validated https://claude.ai/code link of this chat's remote session; null when off. */
+  sessionUrl: string | null;
+  /** User-facing reason when status is 'error' (or a pause note when 'offline'). */
+  error: string | null;
+}
+
 export type ExtensionToWebviewMessage =
   | CouncilSettingsMessage
   | McpInventoryMessage
@@ -3479,7 +3531,8 @@ export type ExtensionToWebviewMessage =
   | AutoContinueOnLimitSettingMessage
   | ReviewLoopSessionEnabledSettingMessage
   | ReviewLoopMaxRoundsSettingMessage
-  | WhatsNewStateMessage;
+  | WhatsNewStateMessage
+  | ClaudeRemoteStateMessage;
 
 // --- Super Particle Accelerator (Extension -> Webview) ---
 export interface SuperParticleAcceleratorStatusMessage {

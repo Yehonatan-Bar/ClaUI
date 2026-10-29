@@ -18,13 +18,21 @@
 
 export type ActionRisk = 'blocked' | 'sensitive' | 'query' | 'normal';
 
-/** Webview lifecycle / telemetry messages that only the real chat UI may send. */
+/**
+ * Webview lifecycle / telemetry messages that only the real chat UI may send,
+ * and Remote Control (Phone & Web) controls: an MCP caller must never share a
+ * chat to claude.ai, read its session link, or turn the user's sharing off.
+ */
 export const BLOCKED_UI_ACTIONS = new Set<string>([
   'ready',
   'uiDebugLog',
   'adventureDebugLog',
   'skillGenUiLog',
   'skillUsageReport',
+  'claudeRemoteEnable',
+  'claudeRemoteDisable',
+  'claudeRemoteCopyLink',
+  'claudeRemoteOpenLink',
 ]);
 
 /** Read-style UI actions (allowed even in readOnly mode). */
@@ -32,6 +40,7 @@ export const QUERY_UI_ACTIONS = new Set<string>([
   'bugReportGetPreview',
   'chatSearchProject',
   'claudeAuthStatus',
+  'claudeRemoteRequestState',
   'fileSearch',
   'getAchievementsSnapshot',
   'getCommunityData',
@@ -319,6 +328,10 @@ export function classifyCommand(command: string): ActionRisk {
   }
   // Remote control must never reconfigure or re-register itself remotely.
   if (command.startsWith('claudeMirror.remoteControl.')) {
+    return 'blocked';
+  }
+  // Nor turn Remote Control (Phone & Web) on or off for a chat.
+  if (command.startsWith('claudeMirror.claudeRemote.')) {
     return 'blocked';
   }
   if (SENSITIVE_COMMANDS.has(command)) {

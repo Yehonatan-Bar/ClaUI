@@ -121,6 +121,7 @@ export function useClaudeStream(): void {
     setUsageLimitState,
     setUsageQueuedPromptState,
     setWhatsNewState,
+    setClaudeRemoteState,
     appendMemorySnapshot,
     setMemoryStreamError,
     setTokenRatioData,
@@ -1188,6 +1189,10 @@ export function useClaudeStream(): void {
           setWhatsNewState(Array.isArray(msg.items) ? msg.items : [], msg.currentVersion ?? '');
           break;
 
+        case 'claudeRemoteState':
+          setClaudeRemoteState(msg);
+          break;
+
         case 'usageLimitDetected':
           setUsageLimitState({
             active: msg.active,
@@ -1477,6 +1482,8 @@ export function useClaudeStream(): void {
     // Pull the What's New banner state on every mount: the activation broadcast
     // is dropped by deep-hibernated tabs and lost on webview reload.
     vscodeApi?.postMessage({ type: 'whatsNewRequestState' });
+    // Same for this tab's Remote Control (Phone & Web) button state.
+    vscodeApi?.postMessage({ type: 'claudeRemoteRequestState' });
 
     return () => {
       window.removeEventListener('message', handleMessage);
@@ -1585,6 +1592,7 @@ export function useClaudeStream(): void {
     setUsageLimitState,
     setUsageQueuedPromptState,
     setWhatsNewState,
+    setClaudeRemoteState,
     appendMemorySnapshot,
     setMemoryStreamError,
     setTokenRatioData,

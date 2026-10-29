@@ -92,6 +92,19 @@
         "title": "ClaUi: Resync What's New Banner"
       },
       {
+        "command": "claudeMirror.claudeRemote.toggle",
+        "title": "ClaUi: Remote Control (Phone & Web): Turn On/Off for This Chat",
+        "icon": "$(device-mobile)"
+      },
+      {
+        "command": "claudeMirror.claudeRemote.copyLink",
+        "title": "ClaUi: Remote Control (Phone & Web): Copy Session Link"
+      },
+      {
+        "command": "claudeMirror.claudeRemote.openLink",
+        "title": "ClaUi: Remote Control (Phone & Web): Open Session in Browser"
+      },
+      {
         "command": "claudeMirror.joinMultiParticipantSession",
         "title": "ClaUi: Join Multi-Participant Session",
         "icon": "$(organization)"
@@ -2064,6 +2077,7 @@
     "test:hibernation": "node --import tsx --test tests/hibernation/hibernationPlanner.test.ts",
     "test:whats-new": "node --import tsx --test tests/unit/whatsNewLogic.test.ts tests/unit/whatsNewCore.test.ts tests/unit/whatsNewReceipt.test.ts",
     "test:file-drop": "node --import tsx --test tests/unit/droppedFiles.test.ts",
+    "test:claude-remote": "node --import tsx --test tests/unit/claudeRemoteLogic.test.ts tests/unit/tabRemoteControl.test.ts",
     "test:truncator": "node --import tsx --test tests/unit/SessionTruncator.test.ts tests/unit/CodexSessionTruncator.test.ts",
     "verify:installed": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-installed.ps1",
     "deploy:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-local.ps1",

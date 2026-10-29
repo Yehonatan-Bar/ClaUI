@@ -2,6 +2,23 @@
   "$comment": "Bundled What's New entries shown after an update (toast + in-panel banner). Add ONE entry per release that ships user-visible features; bug-fix-only releases get no entry and stay silent. 'version' is the EARLIEST extension version allowed to show the entry (vsce publish patch may assign a higher number, that is fine). 'id' must be unique and must never change once shipped. Newest entries can go anywhere in the list; the extension sorts by version.",
   "announcements": [
     {
+      "id": "2026-10-29-remote-control-phone-web",
+      "version": "0.1.248",
+      "date": "2026-10-29",
+      "title": "Continue this chat from your phone",
+      "titleHe": "המשך הצ'אט מהטלפון",
+      "highlights": [
+        "Click the new lime icon at the bottom right of a Claude chat to continue that same conversation in the Claude app or claude.ai/code.",
+        "Messages you send from the phone run here and appear in the chat; code keeps running on this computer.",
+        "Click the icon again for the session link or to turn it off. Requires a claude.ai login, not an API key."
+      ],
+      "highlightsHe": [
+        "לחצו על אייקון הליים החדש בפינה הימנית התחתונה של צ'אט Claude כדי להמשיך את אותה שיחה באפליקציית Claude או ב-claude.ai/code.",
+        "הודעות שתשלחו מהטלפון רצות כאן ומופיעות בצ'אט; הקוד ממשיך לרוץ על המחשב הזה.",
+        "לחיצה נוספת על האייקון מציגה את קישור הסשן או מכבה את השיתוף. דורש התחברות לחשבון claude.ai, לא מפתח API."
+      ]
+    },
+    {
       "id": "2026-10-19-shift-drag-files-into-chat",
       "version": "0.1.246",
       "date": "2026-10-19",

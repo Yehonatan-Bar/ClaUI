@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ChildProcess, spawn } from 'child_process';
 import { EventEmitter } from 'events';
-import type { CliOutputEvent, CliInputMessage, PermissionResult } from '../types/stream-json';
+import type { CliOutputEvent, CliInputMessage, PermissionResult, RemoteControlControlRequest } from '../types/stream-json';
 
 /** Payload emitted on 'permissionRequest' when the CLI blocks on an always-"ask"
  *  tool (AskUserQuestion / ExitPlanMode). The host must eventually call
@@ -47,6 +47,34 @@ export interface ProcessExitInfo {
   signal: NodeJS.Signals | null;
 }
 
+/** Payload of 'spawned': a new CLI process is up and the control handshake was written. */
+export interface ProcessSpawnedInfo {
+  generation: number;
+  /** Session passed with --resume (null for a fresh conversation). */
+  resumeSessionId: string | null;
+  /** True when spawned with --fork-session (a new conversation id). */
+  fork: boolean;
+}
+
+/** Payload of 'ended': the current CLI process is gone (exited, or killed by stop()). */
+export interface ProcessEndedInfo {
+  generation: number;
+  /** Conversation id the process had, captured before it was cleared. */
+  sessionId: string | null;
+  /** 'stopped': ClaUi killed it via stop(); 'exited': it exited or crashed (or was cancelled). */
+  reason: 'stopped' | 'exited';
+}
+
+/** `code` of the error sendControlRequest() rejects with when the CLI did not answer in time. */
+export const CONTROL_REQUEST_TIMEOUT = 'CONTROL_REQUEST_TIMEOUT';
+
+interface PendingControlRequest {
+  generation: number;
+  resolve: (response: Record<string, unknown> | undefined) => void;
+  reject: (error: Error) => void;
+  timer: NodeJS.Timeout;
+}
+
 /**
  * Spawns and manages the Claude CLI process using stream-json protocol.
  *
@@ -54,13 +82,23 @@ export interface ProcessExitInfo {
  *  - 'event'  (CliOutputEvent)  - Parsed JSON event from stdout
  *  - 'raw'    (string)          - Non-JSON stdout line
  *  - 'stderr' (string)          - Stderr output
- *  - 'exit'   (ProcessExitInfo) - Process exited
+ *  - 'exit'   (ProcessExitInfo) - Process exited (also fired for stale, already replaced processes)
  *  - 'error'  (Error)           - Spawn or runtime error
+ *  - 'spawned' (ProcessSpawnedInfo) - A new process is up (fired once per start())
+ *  - 'ended'  (ProcessEndedInfo) - The CURRENT process is gone (exactly once per spawned process)
  */
 export class ClaudeProcessManager extends EventEmitter {
   private process: ChildProcess | null = null;
   private sessionId: string | null = null;
   private stdoutBuffer = '';
+  /** Incremented on every spawn; identifies the process that requests and events belong to. */
+  private generation = 0;
+  /** Last generation 'ended' was emitted for (guards against double emission). */
+  private endedGeneration = 0;
+  /** Whether the initialize handshake was written to the current process. */
+  private handshakeSent = false;
+  private controlRequestSeq = 0;
+  private readonly pendingControlRequests = new Map<string, PendingControlRequest>();
   private log: (msg: string) => void = () => {};
   private _cancelledByUser = false;
   private startModel = '';
@@ -118,7 +156,28 @@ export class ClaudeProcessManager extends EventEmitter {
     }
   }
 
+  /** The start() still on its way to spawning (it awaits secrets first); null when none. */
+  private inFlightStart: Promise<void> | null = null;
+
+  /** Resolves when an in-flight start() finishes; null when none is in flight.
+   *  Lets a second caller wait instead of spawning a duplicate CLI. */
+  get pendingStart(): Promise<void> | null {
+    return this.inFlightStart;
+  }
+
   async start(options?: ProcessStartOptions): Promise<void> {
+    const startPromise = this.spawnProcess(options);
+    this.inFlightStart = startPromise;
+    try {
+      await startPromise;
+    } finally {
+      if (this.inFlightStart === startPromise) {
+        this.inFlightStart = null;
+      }
+    }
+  }
+
+  private async spawnProcess(options?: ProcessStartOptions): Promise<void> {
     if (this.process) {
       this.log('Stopping existing process before restart');
       this.stop();
@@ -146,6 +205,7 @@ export class ClaudeProcessManager extends EventEmitter {
 
     // Reset before each (re)start; only the full-access branch re-enables it.
     this.controlProtocolEnabled = false;
+    this.handshakeSent = false;
 
     // Smart Search: explicit allowedTools list overrides permission-mode handling.
     // Forces the supervised branch (no bypassPermissions) so the agent stays read-only.
@@ -277,6 +337,9 @@ export class ClaudeProcessManager extends EventEmitter {
       shell: true,
     });
     this.process = child;
+    const generation = ++this.generation;
+    // Requests addressed to an older process can never be answered now.
+    this.rejectPendingControlRequests((pending) => pending.generation !== generation, 'The Claude process was restarted.');
 
     this.log(`Process spawned, PID: ${child.pid ?? 'unknown'}`);
     this.stdoutBuffer = '';
@@ -295,6 +358,12 @@ export class ClaudeProcessManager extends EventEmitter {
     // asynchronously and must NOT overwrite the new process reference.
     child.on('exit', (code, signal) => {
       const exitInfo: ProcessExitInfo = { code, signal };
+      const isCurrent = this.process === child;
+      // 'ended' goes first so its listeners see the old process gone before any
+      // 'exit' listener (crash recovery, cancel auto-resume) spawns a new one.
+      if (isCurrent) {
+        this.markEnded(generation, 'exited');
+      }
       this.emit('exit', exitInfo);
       if (this.process === child) {
         this.process = null;
@@ -302,6 +371,9 @@ export class ClaudeProcessManager extends EventEmitter {
     });
 
     child.on('error', (err) => {
+      if (this.process === child) {
+        this.markEnded(generation, 'exited');
+      }
       this.emit('error', err);
       if (this.process === child) {
         this.process = null;
@@ -313,6 +385,103 @@ export class ClaudeProcessManager extends EventEmitter {
     // the caller's first user message (the CLI reads stdin FIFO).
     if (this.controlProtocolEnabled) {
       this.sendInitialize();
+    }
+
+    const spawnedInfo: ProcessSpawnedInfo = {
+      generation,
+      resumeSessionId: options?.resume ?? null,
+      fork: !!options?.fork,
+    };
+    this.emit('spawned', spawnedInfo);
+  }
+
+  /** Emit 'ended' once for `generation` and fail its pending control requests. */
+  private markEnded(generation: number, reason: 'stopped' | 'exited'): void {
+    if (generation <= this.endedGeneration) {
+      return;
+    }
+    this.endedGeneration = generation;
+    this.rejectPendingControlRequests((pending) => pending.generation === generation, 'The Claude process ended.');
+    const endedInfo: ProcessEndedInfo = { generation, sessionId: this.sessionId, reason };
+    this.emit('ended', endedInfo);
+  }
+
+  /** Generation of the running process, or null when none is running. */
+  get currentGeneration(): number | null {
+    return this.process ? this.generation : null;
+  }
+
+  /**
+   * Send a control_request and resolve with the CLI's `response` payload
+   * (rejects with the CLI's error text, on timeout, or when the process ends).
+   * `generation` pins the request to one process: a restarted process rejects it.
+   */
+  sendControlRequest(
+    request: RemoteControlControlRequest['request'],
+    options: { generation?: number; timeoutMs?: number } = {},
+  ): Promise<Record<string, unknown> | undefined> {
+    if (!this.process) {
+      return Promise.reject(new Error('The Claude process is not running.'));
+    }
+    if (options.generation !== undefined && options.generation !== this.generation) {
+      return Promise.reject(new Error('The Claude process was restarted.'));
+    }
+    // The initialize handshake is only sent at spawn in full-access mode.
+    if (!this.handshakeSent) {
+      this.sendInitialize();
+    }
+    const timeoutMs = options.timeoutMs ?? 60_000;
+    const requestId = `claui-ctl-${this.generation}-${++this.controlRequestSeq}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingControlRequests.delete(requestId);
+        // Outcome unknown: the CLI may still apply the request later.
+        const timeoutError = new Error(`No reply from the Claude CLI after ${Math.round(timeoutMs / 1000)}s.`) as Error & { code?: string };
+        timeoutError.code = CONTROL_REQUEST_TIMEOUT;
+        reject(timeoutError);
+      }, timeoutMs);
+      this.pendingControlRequests.set(requestId, { generation: this.generation, resolve, reject, timer });
+      try {
+        this.send({ type: 'control_request', request_id: requestId, request });
+        this.log(`Control protocol: sent ${request.subtype} requestId=${requestId}`);
+      } catch (err) {
+        clearTimeout(timer);
+        this.pendingControlRequests.delete(requestId);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
+  }
+
+  /** Match a control_response to a pending request. Returns false when it was not ours to wait for. */
+  private resolveControlResponse(parsed: Record<string, unknown>): boolean {
+    const response = (parsed.response ?? {}) as { subtype?: string; request_id?: string; response?: unknown; error?: unknown };
+    const requestId = typeof response.request_id === 'string' ? response.request_id : '';
+    const pending = this.pendingControlRequests.get(requestId);
+    if (!pending) {
+      return false;
+    }
+    this.pendingControlRequests.delete(requestId);
+    clearTimeout(pending.timer);
+    if (response.subtype === 'error') {
+      const errorText = typeof response.error === 'string' && response.error ? response.error : 'Control request failed.';
+      this.log(`Control protocol: requestId=${requestId} failed: ${errorText.slice(0, 200)}`);
+      pending.reject(new Error(errorText));
+    } else {
+      this.log(`Control protocol: requestId=${requestId} succeeded`);
+      pending.resolve(
+        response.response && typeof response.response === 'object' ? (response.response as Record<string, unknown>) : undefined,
+      );
+    }
+    return true;
+  }
+
+  private rejectPendingControlRequests(shouldReject: (pending: PendingControlRequest) => boolean, message: string): void {
+    for (const [requestId, pending] of this.pendingControlRequests) {
+      if (shouldReject(pending)) {
+        this.pendingControlRequests.delete(requestId);
+        clearTimeout(pending.timer);
+        pending.reject(new Error(message));
+      }
     }
   }
 
@@ -337,7 +506,9 @@ export class ClaudeProcessManager extends EventEmitter {
           continue;
         }
         if (parsed.type === 'control_response') {
-          this.log(`control_response (reply to host): ${trimmed.slice(0, 160)}`);
+          if (!this.resolveControlResponse(parsed)) {
+            this.log(`control_response (reply to host): ${trimmed.slice(0, 160)}`);
+          }
           continue;
         }
         const event = parsed as unknown as CliOutputEvent;
@@ -398,6 +569,7 @@ export class ClaudeProcessManager extends EventEmitter {
         request_id: `claui-init-${Date.now()}`,
         request: { subtype: 'initialize', hooks: {} },
       });
+      this.handshakeSent = true;
       this.log('Control protocol: sent initialize handshake');
     } catch (err) {
       this.log(`Control protocol: initialize handshake failed: ${err instanceof Error ? err.message : err}`);
@@ -496,6 +668,7 @@ export class ClaudeProcessManager extends EventEmitter {
   /** Gracefully stop the process */
   stop(): void {
     if (this.process) {
+      this.markEnded(this.generation, 'stopped');
       try { this.process.stdin?.end(); } catch { /* already closed */ }
       this.killTree();
       this.process = null;

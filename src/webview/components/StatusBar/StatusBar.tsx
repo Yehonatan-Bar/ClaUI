@@ -9,6 +9,7 @@ import { getModelMaxContext, getContextColor } from '../../utils/modelContextLim
 import { useStatusBarCollapse } from '../../hooks/useStatusBarCollapse';
 import { StatusBarGroupButton } from './StatusBarGroupButton';
 import { AIChip } from './AIChip';
+import { ClaudeRemoteButton } from './ClaudeRemoteButton';
 import { ParticleAcceleratorStatusBadge } from '../ParticleAccelerator/ParticleAcceleratorStatusBadge';
 import { SecretProtectionStatusBadge } from '../SecretProtectionStatusBadge';
 import { SuperParticleAcceleratorStatusBadge } from '../SuperParticleAccelerator/SuperParticleAcceleratorStatusBadge';
@@ -1202,6 +1203,7 @@ export const StatusBar: React.FC<{
       </div>
 
       <div className="status-bar-right">
+        <ClaudeRemoteButton />
         <button
           className="status-bar-help-btn"
           onClick={() => setHelpPanelOpen(true)}
