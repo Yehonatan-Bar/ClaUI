@@ -70,6 +70,11 @@ export interface TurnTokens {
   cacheReadTokens: number;
   /** Model ID from messageStart, e.g. "claude-sonnet-4-20250514" */
   model?: string;
+  /**
+   * Largest single-request prompt in the turn (input + cache write + cache read).
+   * Used only by DeveloperUsageReporter for prompt-length price tiers (Haiku 5.5).
+   */
+  maxRequestPromptTokens?: number;
 }
 
 const STORAGE_KEY = 'claudeMirror.tokenUsageRatio';

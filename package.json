@@ -914,6 +914,7 @@
             "claude-sonnet-4-6",
             "claude-sonnet-4-5-20250929",
             "claude-opus-4-6",
+            "claude-haiku-5-5",
             "claude-haiku-4-5-20251001"
           ],
           "enumDescriptions": [
@@ -931,6 +932,7 @@
             "Claude Sonnet 4.6",
             "Claude Sonnet 4.5",
             "Claude Opus 4.6",
+            "Claude Haiku 5.5 - fastest and cheapest Claude model, 1M-token context (needs Claude Code CLI 2.1.293+)",
             "Claude Haiku 4.5"
           ],
           "description": "Claude model to use for new sessions. Leave empty to use CLI default."
@@ -947,7 +949,7 @@
             "max"
           ],
           "enumDescriptions": [
-            "Default (model default - High on Fable 5.2 and Sonnet 5.5, Medium on Opus 5.5)",
+            "Default (model default - High on Fable 5.2 and Sonnet 5.5, Medium on Opus 5.5 and Haiku 5.5)",
             "Low - efficient, minimal token usage",
             "Medium - balanced cost/quality",
             "High - default for Opus",
@@ -1111,13 +1113,15 @@
           "default": "claude-haiku-4-5-20251001",
           "enum": [
             "claude-haiku-4-5-20251001",
+            "claude-haiku-5-5",
             "claude-sonnet-5-5",
             "claude-sonnet-5",
             "claude-sonnet-4-6",
             "claude-opus-4-6"
           ],
           "enumDescriptions": [
-            "Haiku - fastest and cheapest, good for quick summaries (recommended)",
+            "Haiku 4.5 - fast and cheap, good for quick summaries (recommended)",
+            "Haiku 5.5 - newest Haiku, lowest price per token, thinks adaptively (needs Claude Code CLI 2.1.293+)",
             "Sonnet 5.5 - fastest near-Opus Sonnet, low cost",
             "Sonnet 5 - previous agentic Sonnet, low cost",
             "Sonnet 4.6 - higher quality analysis, moderate cost",
@@ -1135,6 +1139,7 @@
           "default": "claude-sonnet-4-6",
           "enum": [
             "claude-haiku-4-5-20251001",
+            "claude-haiku-5-5",
             "claude-sonnet-5-5",
             "claude-sonnet-5",
             "claude-sonnet-4-6",
@@ -1142,7 +1147,8 @@
             "claude-opus-4-6"
           ],
           "enumDescriptions": [
-            "Haiku - fastest and cheapest",
+            "Haiku 4.5 - fast and cheap",
+            "Haiku 5.5 - newest Haiku, lowest price per token (needs Claude Code CLI 2.1.293+)",
             "Sonnet 5.5 - fastest near-Opus Sonnet, low cost",
             "Sonnet 5 - previous agentic Sonnet, low cost",
             "Sonnet 4.6 - good balance of quality and speed (recommended)",

@@ -5,9 +5,73 @@ import { getModelMaxContext } from '../../src/webview/utils/modelContextLimits';
 import { DEFAULT_PRICES } from '../../server/src/usage/PriceDefaults';
 import { resolvePriceKey } from '../../server/src/usage/CostCalculator';
 import { UsageStore } from '../../server/src/usage/UsageStore';
+import { pricedUsageModelKey } from '../../src/extension/usage/promptLengthPriceTiers';
+import { DeveloperUsageReporter } from '../../src/extension/usage/DeveloperUsageReporter';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+
+test('CLAUDE_MODEL_OPTIONS: Haiku 5.5 is listed directly above Haiku 4.5', () => {
+  const values = CLAUDE_MODEL_OPTIONS.map((option) => option.value);
+  const haiku55Index = values.indexOf('claude-haiku-5-5');
+  assert.ok(haiku55Index >= 0, 'Haiku 5.5 must be selectable');
+  assert.equal(values[haiku55Index + 1], 'claude-haiku-4-5-20251001');
+});
+
+test('getClaudeModelLabel: Haiku 5.5 ids, including its over-100k price key, show as Haiku 5.5', () => {
+  assert.equal(getClaudeModelLabel('claude-haiku-5-5'), 'Haiku 5.5');
+  assert.equal(getClaudeModelLabel('claude-haiku-5-5-20261007'), 'Haiku 5.5');
+  assert.equal(getClaudeModelLabel('claude-haiku-5-5-over-100k'), 'Haiku 5.5');
+  assert.equal(getClaudeModelLabel('claude-haiku-4-5-20251001'), 'Haiku 4.5');
+});
+
+test('getModelMaxContext: Haiku 5.5 has a 1M-token window, Haiku 4.5 keeps 200K', () => {
+  assert.equal(getModelMaxContext('claude-haiku-5-5'), 1_000_000);
+  assert.equal(getModelMaxContext('claude-haiku-4-5-20251001'), 200_000);
+});
+
+test('DEFAULT_PRICES: Haiku 5.5 has a base row and a 5x over-100k row', () => {
+  assert.deepEqual(DEFAULT_PRICES['claude-haiku-5-5'], { input: 0.1, output: 0.5, cacheCreation: 0.125, cacheRead: 0.01 });
+  assert.deepEqual(DEFAULT_PRICES['claude-haiku-5-5-over-100k'], { input: 0.5, output: 2.5, cacheCreation: 0.625, cacheRead: 0.05 });
+  assert.equal(resolvePriceKey('claude-haiku-5-5', DEFAULT_PRICES), 'claude-haiku-5-5');
+  assert.equal(resolvePriceKey('claude-haiku-5-5-over-100k', DEFAULT_PRICES), 'claude-haiku-5-5-over-100k');
+  assert.equal(resolvePriceKey('claude-haiku-4-5-20251001', DEFAULT_PRICES), 'claude-haiku-4-5');
+});
+
+test('pricedUsageModelKey: Haiku 5.5 turns over 100K prompt tokens get the over-100k key', () => {
+  assert.equal(pricedUsageModelKey('claude-haiku-5-5', 100_000), 'claude-haiku-5-5', 'exactly 100K is the base tier');
+  assert.equal(pricedUsageModelKey('claude-haiku-5-5', 100_001), 'claude-haiku-5-5-over-100k');
+  assert.equal(pricedUsageModelKey('claude-haiku-5-5', undefined), 'claude-haiku-5-5');
+  assert.equal(pricedUsageModelKey('Claude-Haiku-5-5-20261007', 250_000), 'claude-haiku-5-5-over-100k', 'dated ids use the canonical key');
+  assert.equal(pricedUsageModelKey('claude-haiku-5-5-20261007', 5_000), 'claude-haiku-5-5-20261007');
+  // Models with flat pricing are never re-keyed, however large the prompt.
+  assert.equal(pricedUsageModelKey('claude-opus-5-5', 900_000), 'claude-opus-5-5');
+  assert.equal(pricedUsageModelKey('claude-haiku-4-5-20251001', 150_000), 'claude-haiku-4-5-20251001');
+});
+
+test('DeveloperUsageReporter: Haiku 5.5 turns are priced per prompt-length tier', () => {
+  const storedState = new Map<string, unknown>();
+  const fakeGlobalState = {
+    get: (key: string) => storedState.get(key),
+    update: async (key: string, value: unknown) => { storedState.set(key, value); },
+    keys: () => [...storedState.keys()],
+  };
+  const fakeSecrets = { get: async () => undefined, store: async () => undefined, delete: async () => undefined, onDidChange: () => ({ dispose() {} }) };
+  const fakeConfig = { get: (_key: string, defaultValue?: unknown) => defaultValue };
+  const reporter = new DeveloperUsageReporter(
+    fakeGlobalState as never, fakeSecrets as never, () => fakeConfig as never, 'test-machine', () => undefined,
+  );
+  const turnCounts = { inputTokens: 1_000, outputTokens: 2_000, cacheCreationTokens: 10_000, cacheReadTokens: 50_000, model: 'claude-haiku-5-5' };
+
+  reporter.recordTurn({ ...turnCounts, maxRequestPromptTokens: 61_000 });
+  // Base tier: 1K x $0.10 + 2K x $0.50 + 10K x $0.125 + 50K x $0.01 (per 1M) = $0.00285
+  assert.ok(Math.abs(reporter.getMyUsageSnapshot().estimatedCostUsd - 0.00285) < 1e-12);
+
+  reporter.recordTurn({ ...turnCounts, maxRequestPromptTokens: 150_000 });
+  // The same counts over 100K cost 5x: $0.01425, for a total of $0.0171.
+  assert.ok(Math.abs(reporter.getMyUsageSnapshot().estimatedCostUsd - 0.0171) < 1e-12);
+  reporter.dispose();
+});
 
 test('UsageStore: a prices.json saved before Fable 5.2 gains its row, admin edits kept', () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claui-prices-'));

@@ -247,6 +247,9 @@ export class MessageHandler {
   private pendingPermissionRequest: PermissionRequestPayload | null = null;
   /** Last known input_tokens from AssistantMessage (always present, unlike ResultSuccess.usage) */
   private lastAssistantInputTokens = 0;
+  /** Largest single-request prompt (input + cache write + cache read) in the current
+   *  turn; decides prompt-length price tiers (Haiku 5.5 over 100K). Reset per result. */
+  private turnMaxRequestPromptTokens = 0;
   /** Timestamp of last automatic usage data refresh (to throttle API calls) */
   private lastUsageAutoFetchMs = 0;
   /** Model ID from the most recent messageStart (e.g. "claude-sonnet-4-20250514") */
@@ -5747,6 +5750,7 @@ export class MessageHandler {
             + (assistUsage.cache_read_input_tokens ?? 0);
           if (totalAssistInput > 0) {
             this.lastAssistantInputTokens = totalAssistInput;
+            this.turnMaxRequestPromptTokens = Math.max(this.turnMaxRequestPromptTokens, totalAssistInput);
           }
         }
         // Detect thinking effort from content blocks (presence of 'thinking' type blocks).
@@ -5806,6 +5810,7 @@ export class MessageHandler {
         // Track input tokens from message_start (reliable during live streaming)
         if (data.inputTokens && data.inputTokens > 0) {
           this.lastAssistantInputTokens = data.inputTokens;
+          this.turnMaxRequestPromptTokens = Math.max(this.turnMaxRequestPromptTokens, data.inputTokens);
         }
         this.logApprovalState('messageStart');
         this.lastMessageId = data.messageId;
@@ -6015,6 +6020,11 @@ export class MessageHandler {
     }
     this.lastHandledResultEvent = event;
 
+    // Take this turn's largest request prompt and reset it before any early
+    // return, so a /compact request never leaks its size into the next turn.
+    const turnMaxRequestPromptTokens = this.turnMaxRequestPromptTokens;
+    this.turnMaxRequestPromptTokens = 0;
+
     // The result that closes a manual /compact is not a conversation turn: it
     // must not add a timeline/vitals record, checkpoint or turn analysis.
     if (this.manualCompactClosing) {
@@ -6142,6 +6152,8 @@ export class MessageHandler {
           cacheCreationTokens: successTurn.cacheCreationTokens ?? 0,
           cacheReadTokens: successTurn.cacheReadTokens ?? 0,
           model: this.currentTurnModel,
+          // Falls back to the last known request size when no message_start was seen.
+          maxRequestPromptTokens: turnMaxRequestPromptTokens || this.lastAssistantInputTokens,
         });
         // TurnAnalyzer: fire-and-forget semantic analysis
         if (this.turnAnalyzer) {

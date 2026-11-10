@@ -57,7 +57,7 @@ export function getModelMaxContext(model: string, codexModelOptions?: CodexModel
     return 16_385;
   }
   // Claude models with a 1M-token context window: Fable 5.2, Fable 5.1, Fable 5,
-  // Opus 5.5, Opus 5, Opus 4.6/4.7/4.8, Sonnet 5.5, Sonnet 5, and Sonnet 4.6.
+  // Opus 5.5, Opus 5, Opus 4.6/4.7/4.8, Sonnet 5.5, Sonnet 5, Sonnet 4.6, and Haiku 5.5.
   const oneMillionContextModels = [
     'claude-fable-5-2',
     'claude-fable-5-1',
@@ -70,6 +70,7 @@ export function getModelMaxContext(model: string, codexModelOptions?: CodexModel
     'claude-sonnet-5-5',
     'claude-sonnet-5',
     'claude-sonnet-4-6',
+    'claude-haiku-5-5',
   ];
   if (oneMillionContextModels.some((id) => lower.startsWith(id))) {
     return 1_000_000;

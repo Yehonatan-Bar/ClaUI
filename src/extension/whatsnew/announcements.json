@@ -2,6 +2,25 @@
   "$comment": "Bundled What's New entries shown after an update (toast + in-panel banner). Add ONE entry per release that ships user-visible features; bug-fix-only releases get no entry and stay silent. 'version' is the EARLIEST extension version allowed to show the entry (vsce publish patch may assign a higher number, that is fine). 'id' must be unique and must never change once shipped. Newest entries can go anywhere in the list; the extension sorts by version.",
   "announcements": [
     {
+      "id": "2026-11-10-haiku-5-5",
+      "version": "0.1.250",
+      "date": "2026-11-10",
+      "title": "Claude Haiku 5.5",
+      "titleHe": "Claude Haiku 5.5",
+      "highlights": [
+        "Pick Claude Haiku 5.5 from the Model dropdown in the AI chip - the fastest and cheapest Claude model, with a 1M-token context window.",
+        "It is also offered for the prompt enhancer and for background analysis in the Vitals settings; Haiku 4.5 stays the default there.",
+        "Cost tracking uses Haiku 5.5's rates, including the 5x price Anthropic charges for prompts over 100K tokens.",
+        "Haiku 5.5 needs Claude Code CLI 2.1.293 or newer - update it with: claude update."
+      ],
+      "highlightsHe": [
+        "בחרו את Claude Haiku 5.5 מתפריט המודל בצ'יפ ה-AI - מודל Claude המהיר והזול ביותר, עם חלון הקשר של מיליון טוקנים.",
+        "הוא זמין גם לשיפור פרומפטים ולניתוח ברקע בהגדרות ה-Vitals; Haiku 4.5 נשאר שם ברירת המחדל.",
+        "מעקב העלויות משתמש בתעריפים של Haiku 5.5, כולל המחיר הגבוה פי 5 ש-Anthropic גובה על פרומפטים מעל 100 אלף טוקנים.",
+        "Haiku 5.5 דורש Claude Code CLI בגרסה 2.1.293 ומעלה - עדכנו עם: claude update."
+      ]
+    },
+    {
       "id": "2026-11-10-fable-5-2",
       "version": "0.1.249",
       "date": "2026-11-10",

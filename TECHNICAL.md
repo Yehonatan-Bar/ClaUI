@@ -122,6 +122,7 @@ claude-code-mirror/
 |   |   |   +-- sessionPathResolver.ts    #   Shared utility to find session JSONL files
 |   |   +-- usage/                        #   Developer usage reporting for admin cost dashboard
 |   |   |   +-- DeveloperUsageReporter.ts #   Hourly usage reporting: token accumulation, consent, registration, delta computation
+|   |   |   +-- promptLengthPriceTiers.ts #   Prompt-length price tiers (Haiku 5.5 turns over 100K -> "-over-100k" price key)
 |   |   |   +-- UsageReportClient.ts      #   HTTP(S) client for register + report endpoints
 |   |   +-- multiparticipant/              #   Multi-participant shared session (Phase 0-2, Tracks A-D)
 |   |   |   +-- MultiParticipantProtocol.ts #  Client-server WebSocket message types, including A2A/typing/file/rename contracts
@@ -372,7 +373,7 @@ claude-code-mirror/
 |       |   |   +-- CustomSnippetPanel.tsx #  Config panel for the custom snippet button (text, Save, Clear)
 |       |   |   +-- CodexConsultPanel.tsx #   Input panel for Codex GPT expert consultation
 |       |   +-- ModelSelector/
-|       |   |   +-- ModelSelector.tsx          #   Claude model dropdown (Fable 5.2/5.1/5, Opus 5.5, Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 4.5, Mythos 5 [Blocked])
+|       |   |   +-- ModelSelector.tsx          #   Claude model dropdown (Fable 5.2/5.1/5, Opus 5.5, Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 5.5/4.5, Mythos 5 [Blocked])
 |       |   |   +-- ClaudeEffortSelector.tsx   #   Claude thinking effort dropdown (Low/Medium/High/XHigh/Max)
 |       |   |   +-- ClaudeFastModeSelector.tsx  #   Claude Speed dropdown (Default / Fast, Fable 5.2 + Opus 5.5/5/4.8)
 |       |   |   +-- CodexModelSelector.tsx     #   Codex model dropdown (dynamic cache + fallback options)
@@ -550,7 +551,7 @@ claude-code-mirror/
     +-- ACTIVITY_SUMMARIZER.md            #   Periodic activity summary via Haiku
     +-- ADVENTURE_WIDGET.md              #   Pixel-art dungeon crawler session visualizer
     +-- CLAUDE_AUTH_LOGIN_LOGOUT.md      #   Claude CLI account login/logout/status integration
-    +-- CLAUDE_MODEL_CONTROLS.md         #   Claude model (incl. Fable 5.2, Opus 5.5, Sonnet 5.5), thinking effort, and fast mode controls
+    +-- CLAUDE_MODEL_CONTROLS.md         #   Claude model (incl. Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5), thinking effort, and fast mode controls
     +-- CODEX_FAST_MODE.md              #   Codex Fast mode selector + CLI service tier override
     +-- CUSTOM_SNIPPET_BUTTON.md         #   Configurable text snippet button that injects text into the input
     +-- DOUBLE_CLICK_FOCUS_FIX_2026-03.md #   Focus hardening for click reliability + rollback guide
@@ -900,7 +901,7 @@ Workstream Map parity: `CodexMessageHandler` receives the shared `WorkstreamMana
 | `claudeMirror.showWhatsNew` | `true` | After an update that ships announced features, show a one-time toast and the in-panel What's New banner. Off = silent; `ClaUi: What's New` still works. See `WHATS_NEW.md` |
 | `claudeMirror.activitySummary` | `true` | Periodically summarize tool activity in busy indicator via Haiku |
 | `claudeMirror.activitySummaryThreshold` | `3` | Tool uses before triggering an activity summary (1-10) |
-| `claudeMirror.model` | `""` | Claude model to use for new sessions (empty = CLI default; choices include Fable 5.2, Fable 5.1, Fable 5, Opus 5.5, Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 4.5, and Mythos 5 [Blocked]; Sonnet 5.5 needs Claude Code CLI 2.1.284+, Fable 5.2 needs 2.1.321+) |
+| `claudeMirror.model` | `""` | Claude model to use for new sessions (empty = CLI default; choices include Fable 5.2, Fable 5.1, Fable 5, Opus 5.5, Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 5.5, Haiku 4.5, and Mythos 5 [Blocked]; Sonnet 5.5 needs Claude Code CLI 2.1.284+, Haiku 5.5 needs 2.1.293+, Fable 5.2 needs 2.1.321+) |
 | `claudeMirror.effortLevel` | `""` | Claude thinking effort level (empty = model default; choices: low/medium/high/xhigh/max) |
 | `claudeMirror.fastMode` | `false` | Claude Fast mode: ~2.5x faster output on Fable 5.2 and Opus 5.5/5/4.8, costs more, no effect on other models; applied via a `--settings` overlay on next session start |
 | `claudeMirror.permissionMode` | `"full-access"` | Permission mode: "full-access" (all tools) or "supervised" (read-only tools only) |
@@ -916,7 +917,7 @@ Workstream Map parity: `CodexMessageHandler` receives the shared `WorkstreamMana
 | `claudeMirror.summaryMode` | `false` | Summary Mode: hide tool details, show animated activity summaries |
 | `claudeMirror.visualProgressMode` | `false` | Visual Progress Mode: animated card-based progress display (mutually exclusive with Summary Mode) |
 | `claudeMirror.vpmAiDescriptions` | `true` | Use Haiku AI to generate natural language descriptions for VPM cards |
-| `claudeMirror.analysisModel` | `"claude-haiku-4-5-20251001"` | Model for background analysis (session naming, summaries, semantic turn analysis); choices: Haiku 4.5, Sonnet 5.5, Sonnet 5, Sonnet 4.6, Opus 4.6 |
+| `claudeMirror.analysisModel` | `"claude-haiku-4-5-20251001"` | Model for background analysis (session naming, summaries, semantic turn analysis); choices: Haiku 4.5, Haiku 5.5, Sonnet 5.5, Sonnet 5, Sonnet 4.6, Opus 4.6 |
 | `claudeMirror.turnAnalysis.enabled` | `false` | Enable background semantic analysis for dashboard insights |
 | `claudeMirror.turnAnalysis.maxPerSession` | `30` | Max semantic analysis calls per session tab |
 | `claudeMirror.turnAnalysis.timeoutMs` | `30000` | Timeout for a single semantic analysis call |
@@ -924,7 +925,7 @@ Workstream Map parity: `CodexMessageHandler` receives the shared `WorkstreamMana
 > **Note:** `turnAnalysis.enabled` and `analysisModel` are also configurable inline via the Vitals gear button in the StatusBar. Changes sync bidirectionally with VS Code settings.
 
 | `claudeMirror.promptEnhancer.autoEnhance` | `false` | Automatically enhance prompts before sending |
-| `claudeMirror.promptEnhancer.model` | `"claude-sonnet-4-6"` | Model used for prompt enhancement (Haiku/Sonnet 5.5/Sonnet 5/Sonnet 4.6/Sonnet 4.5/Opus 4.6) |
+| `claudeMirror.promptEnhancer.model` | `"claude-sonnet-4-6"` | Model used for prompt enhancement (Haiku 4.5/Haiku 5.5/Sonnet 5.5/Sonnet 5/Sonnet 4.6/Sonnet 4.5/Opus 4.6) |
 | `claudeMirror.promptTranslator.enabled` | `false` | Translate prompts to English before sending them to Claude |
 | `claudeMirror.promptTranslator.autoTranslate` | `false` | Automatically send the translated prompt (requires translation enabled) |
 | `claudeMirror.gitPush.enabled` | `true` | Whether git push is configured and ready to use via the Git button |

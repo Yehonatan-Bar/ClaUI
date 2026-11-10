@@ -1,6 +1,7 @@
 import type * as vscode from 'vscode';
 import type { TurnTokens } from '../session/TokenUsageRatioTracker';
 import { UsageReportClient, deriveHttpBaseFromWs } from './UsageReportClient';
+import { pricedUsageModelKey } from './promptLengthPriceTiers';
 
 const STATE_KEY = 'claudeMirror.developerUsage';
 const SECRET_KEY = 'claudeMirror.developerToken';
@@ -43,6 +44,11 @@ const LOCAL_PRICES: Record<string, TokenTypeCounts> = {
   'claude-sonnet-5-5': { input: 2, output: 10, cacheCreation: 2.5, cacheRead: 0.1 },
   'claude-sonnet-5': { input: 2, output: 10, cacheCreation: 2.5, cacheRead: 0.2 },
   'claude-sonnet-4-6': { input: 3, output: 15, cacheCreation: 3.75, cacheRead: 0.3 },
+  // Haiku 5.5 is priced by prompt length: base rates up to 100K prompt tokens per
+  // request, 5x above. Turns over 100K are recorded under the '-over-100k' key
+  // (promptLengthPriceTiers.ts), so each tier keeps its own row.
+  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheCreation: 0.125, cacheRead: 0.01 },
+  'claude-haiku-5-5-over-100k': { input: 0.5, output: 2.5, cacheCreation: 0.625, cacheRead: 0.05 },
   'claude-haiku-4-5': { input: 1, output: 5, cacheCreation: 1.25, cacheRead: 0.1 },
   // Fable 5.2 is 20% cheaper than Fable 5.1 ($8/$40, cache write $10, cache read
   // $0.20) and needs its own row so the prefix fallback does not price it as Fable 5.
@@ -107,9 +113,13 @@ export class DeveloperUsageReporter {
 
   // --- accumulation ---
 
-  /** Accumulate one turn's tokens into the per-model/per-type cumulative counts. */
+  /**
+   * Accumulate one turn's tokens into the per-model/per-type cumulative counts.
+   * Models priced by prompt length (Haiku 5.5) record turns over their threshold
+   * under a separate price key; see promptLengthPriceTiers.ts.
+   */
   recordTurn(tokens: TurnTokens): void {
-    const key = this.modelKey(tokens.model);
+    const key = pricedUsageModelKey(this.modelKey(tokens.model), tokens.maxRequestPromptTokens);
     const bucket = this.state.cumulative[key] ?? { input: 0, output: 0, cacheCreation: 0, cacheRead: 0 };
     bucket.input += tokens.inputTokens || 0;
     bucket.output += tokens.outputTokens || 0;

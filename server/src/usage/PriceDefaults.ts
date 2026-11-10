@@ -30,6 +30,11 @@ export const DEFAULT_PRICES: Record<string, PriceRow> = {
   'claude-sonnet-5':   { input: 2.0,  output: 10.0, cacheCreation: 2.5,   cacheRead: 0.2 },
   'claude-sonnet-4-6': { input: 3.0,  output: 15.0, cacheCreation: 3.75,  cacheRead: 0.3 },
   'claude-sonnet-4-5': { input: 3.0,  output: 15.0, cacheCreation: 3.75,  cacheRead: 0.3 },
+  // Haiku 5.5 (released 2026-10-07) is priced by prompt length per request: base
+  // rates up to 100K prompt tokens, 5x above. The client records turns over 100K
+  // under the '-over-100k' key (src/extension/usage/promptLengthPriceTiers.ts).
+  'claude-haiku-5-5':  { input: 0.1,  output: 0.5,  cacheCreation: 0.125, cacheRead: 0.01 },
+  'claude-haiku-5-5-over-100k': { input: 0.5, output: 2.5, cacheCreation: 0.625, cacheRead: 0.05 },
   'claude-haiku-4-5':  { input: 1.0,  output: 5.0,  cacheCreation: 1.25,  cacheRead: 0.1 },
   // Fable 5.2 (released 2026-11-09) is 20% cheaper than Fable 5.1: $8/$40 input/output,
   // cache write $10 (input x 1.25), cache read $0.20 (2.5% of input). Its own row keeps

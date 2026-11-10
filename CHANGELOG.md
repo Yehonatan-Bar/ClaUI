@@ -1,5 +1,16 @@
 # ClaUi - Changelog
 
+## v0.1.251 - 2026-11-10
+
+**Feature: Claude Haiku 5.5 is selectable**
+
+- Added `claude-haiku-5-5` (Claude Haiku 5.5, released 2026-10-07) to the Model dropdown (directly above Haiku 4.5) and the `claudeMirror.model` enum, and as an option for background analysis (`claudeMirror.analysisModel`, Vitals panel) and the prompt enhancer (`claudeMirror.promptEnhancer.model`, enhancer popover). Haiku 4.5 stays the default for background analysis. It is Anthropic's fastest and cheapest model: 1M-token context window, 128K max output, adaptive thinking on by default, default effort `medium`
+- `getModelMaxContext()` reports its 1M-token window (Haiku 4.5 keeps 200K)
+- Prompt-length pricing: Haiku 5.5 costs $0.10/$0.50 per 1M input/output (cache write $0.125, cache read $0.01) for requests up to 100K prompt tokens and 5x that above. `MessageHandler` now tracks the largest single-request prompt of each turn (`turnMaxRequestPromptTokens`), and `DeveloperUsageReporter` records a turn over 100K under the price key `claude-haiku-5-5-over-100k` (new `src/extension/usage/promptLengthPriceTiers.ts`). Both tiers have rows in `LOCAL_PRICES` and `DEFAULT_PRICES`, and the label resolver shows both as "Haiku 5.5"
+- The `claudeMirror.effortLevel` Default description also names Haiku 5.5's default (Medium)
+- Needs Claude Code CLI 2.1.293 or newer (where it is also the CLI's default Haiku)
+- Tests: `npm run test:claude-models`
+
 ## v0.1.250 - 2026-11-10
 
 **Feature: Claude Fable 5.2 is selectable**

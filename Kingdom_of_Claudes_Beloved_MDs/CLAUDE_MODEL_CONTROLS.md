@@ -1,7 +1,7 @@
 # Claude Model Controls (Model, Thinking Effort, Fast Mode)
 
 Snapshot: 2026-11-10. Model lineup: Fable 5.2, Fable 5.1, Fable 5, Opus 5.5,
-Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 4.5 are selectable;
+Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 5.5/4.5 are selectable;
 Mythos 5 is marked blocked.
 
 This document covers the three Claude-side controls exposed in the AI chip's
@@ -149,6 +149,7 @@ and mirrored in the `claudeMirror.model` enum in `package.json`:
 | Sonnet 4.6 | `claude-sonnet-4-6` |
 | Sonnet 4.5 | `claude-sonnet-4-5-20250929` |
 | Opus 4.6 | `claude-opus-4-6` |
+| Haiku 5.5 | `claude-haiku-5-5` |
 | Haiku 4.5 | `claude-haiku-4-5-20251001` |
 
 If `selectedModel` is a value not present in the list (e.g. a model id typed
@@ -200,7 +201,7 @@ Opus 5.5.
 
 **Context windows are not uniform.** `getModelMaxContext()` in
 `src/webview/utils/modelContextLimits.ts` returns `1_000_000` for the 1M-context
-models — Fable 5.2, Fable 5.1, Fable 5, Opus 5.5, Opus 5, Opus 4.6/4.7/4.8, Sonnet 5.5, Sonnet 5, and Sonnet 4.6 — and
+models — Fable 5.2, Fable 5.1, Fable 5, Opus 5.5, Opus 5, Opus 4.6/4.7/4.8, Sonnet 5.5, Sonnet 5, Sonnet 4.6, and Haiku 5.5 — and
 `200_000` for other Claude models (Sonnet 4.5, Haiku 4.5, Mythos 5, and older Claude
 models), so the context-usage gauge scales correctly. `inferClaudeModelLabel()`
 also treats `fable` and `mythos` as known families. For Codex (`gpt-*`/`codex`)
@@ -226,6 +227,30 @@ Sonnet 5.5 and Sonnet 5 share $2/$10 per 1M input/output and a $2.50 cache write
 Sonnet 5.5 pays $0.10 (5% of input), Sonnet 5 pays $0.20. Both have rows in
 `LOCAL_PRICES` and `DEFAULT_PRICES`; Sonnet 5.5 has its own row so its price never
 depends on the `claude-sonnet-5` prefix fallback.
+
+Haiku 5.5 (`claude-haiku-5-5`, released 2026-10-07) is Anthropic's fastest and
+cheapest current model, for high-volume, latency-sensitive work. It has a 1M-token
+context window (Haiku 4.5 has 200K), a 128K max output, adaptive thinking on by
+default, and a default effort of `medium`. Its newer tokenizer counts the same text
+as about 30% more tokens than Haiku 4.5. It is listed directly above Haiku 4.5 and
+is also offered for background analysis (`claudeMirror.analysisModel`, Vitals panel)
+and the prompt enhancer (`claudeMirror.promptEnhancer.model`); Haiku 4.5 stays the
+default there. The CLI recognizes it from **Claude Code CLI 2.1.293** on (where it is
+also the CLI's default Haiku).
+
+Haiku 5.5 is priced by prompt length per request: up to 100K prompt tokens (input +
+cache write + cache read) it costs $0.10/$0.50 per 1M input/output, cache write
+$0.125, cache read $0.01; a request over 100K pays 5x on every token type
+($0.50/$2.50, $0.625, $0.05). Usage is recorded per turn, so `MessageHandler` keeps
+the largest single-request prompt of the turn (`turnMaxRequestPromptTokens`, from
+`message_start` and assistant-message usage, reset on every result) and
+`DeveloperUsageReporter.recordTurn()` passes it to `pricedUsageModelKey()` in
+`src/extension/usage/promptLengthPriceTiers.ts`. A turn over 100K is recorded under
+the price key `claude-haiku-5-5-over-100k`; both price tables carry a row for each
+tier. Because the prompt only grows within a turn, this is exact except for the turn
+that crosses 100K, which is priced entirely at the higher rates. The session cost in
+the status bar is not affected: it is the CLI's own `total_cost_usd`, computed from
+the CLI's price table (the 2.1.293 release notes list both Haiku 5.5 tiers).
 
 **Label matching is exact-first, then longest prefix.** `getClaudeModelLabel()`
 first looks for an option whose id equals the model id, and only then falls back
@@ -378,7 +403,7 @@ session start)".
 
 | Label | `--effort` value | Notes |
 |-------|------------------|-------|
-| Default | `""` | model default (High on Fable 5.2 and Sonnet 5.5, Medium on Opus 5.5); no flag passed |
+| Default | `""` | model default (High on Fable 5.2 and Sonnet 5.5, Medium on Opus 5.5 and Haiku 5.5); no flag passed |
 | Low | `low` | efficient, minimal token usage |
 | Medium | `medium` | balanced cost/quality |
 | High | `high` | default for Opus |
