@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallba
 import { useAppStore } from '../../state/store';
 import { postToExtension } from '../../hooks/useClaudeStream';
 import { detectRtl } from '../../hooks/useRtlDetection';
+import { getModelMaxContext } from '../../utils/modelContextLimits';
 
 /** Parsed question option from AskUserQuestion tool input */
 interface QuestionOption {
@@ -80,16 +81,13 @@ function parseApprovedPlan(planText: string): string {
   }
 }
 
-/** Max context window tokens for percentage calculation */
-const MAX_CONTEXT_TOKENS = 200_000;
-
 /**
  * Approval/question bar shown when Claude pauses for:
  * - Plan approval (ExitPlanMode) -> 4 CLI-matching options
  * - Question (AskUserQuestion) -> Option buttons + free-text input
  */
 export const PlanApprovalBar: React.FC = () => {
-  const { pendingApproval, setPendingApproval, cost } = useAppStore();
+  const { pendingApproval, setPendingApproval, cost, model, codexModelOptions } = useAppStore();
   const [showFeedback, setShowFeedback] = useState(false);
   const [feedbackText, setFeedbackText] = useState('');
   // Per-question answer state, keyed by question index in the tool input
@@ -158,12 +156,15 @@ export const PlanApprovalBar: React.FC = () => {
     [isQuestion, pendingApproval]
   );
 
-  // Calculate context usage percentage from token data
+  // Calculate context usage percentage against the active model's window
+  // (1M for Fable/Opus 5.x/Sonnet 5.x, 200K for older models), like the status bar.
   const contextPercent = useMemo(() => {
     const tokens = cost?.inputTokens ?? 0;
     if (tokens <= 0) return 0;
-    return Math.min(100, Math.round((tokens / MAX_CONTEXT_TOKENS) * 100));
-  }, [cost?.inputTokens]);
+    const maxContextTokens = getModelMaxContext(model ?? '', codexModelOptions);
+    if (maxContextTokens <= 0) return 0;
+    return Math.min(100, Math.round((tokens / maxContextTokens) * 100));
+  }, [cost?.inputTokens, model, codexModelOptions]);
 
   if (!pendingApproval) return null;
 

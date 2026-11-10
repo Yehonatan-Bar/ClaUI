@@ -6,6 +6,7 @@ export interface ClaudeModelOption {
 export const CLAUDE_MODEL_OPTIONS: ClaudeModelOption[] = [
   { label: 'Mythos 5 (Blocked)', value: 'claude-mythos-5' },
   { label: 'Default', value: '' },
+  { label: 'Fable 5.2', value: 'claude-fable-5-2' },
   { label: 'Fable 5.1', value: 'claude-fable-5-1' },
   { label: 'Fable 5', value: 'claude-fable-5' },
   { label: 'Opus 5.5', value: 'claude-opus-5-5' },

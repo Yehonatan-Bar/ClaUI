@@ -1,13 +1,14 @@
 import { CostConfig, PriceRow } from './types';
 
 /**
- * Seed API price list (USD per 1M tokens), taken from the official price list in
- * Kingdom_of_Claudes_Beloved_MDs/tokens_usage_costs_HE.txt.
+ * Seed API price list (USD per 1M tokens), taken from Anthropic's official
+ * pricing page (platform.claude.com/docs/en/about-claude/pricing).
  *
  * cacheCreation models the 5-minute cache-write tier (input x 1.25, the Claude
- * Code default). cacheRead is input x 0.1. The 1-hour cache-write tier (input
- * x 2.0) is out of MVP scope. The admin can edit any of these in the dashboard
- * and add new rows for models that ship later.
+ * Code default). cacheRead is input x 0.1 unless a row says otherwise. The
+ * 1-hour cache-write tier (input x 2.0) and fast-mode premiums are out of MVP
+ * scope. The admin can edit any of these in the dashboard; rows added here are
+ * also merged into an existing saved prices.json on startup (UsageStore.loadConfig).
  */
 export const DEFAULT_PRICES: Record<string, PriceRow> = {
   // Opus 5.5 (released 2026-09-22) is priced ~20% below Opus 5: $4/$20 input/output,
@@ -20,15 +21,20 @@ export const DEFAULT_PRICES: Record<string, PriceRow> = {
   'claude-opus-4-7':   { input: 5.0,  output: 25.0, cacheCreation: 6.25,  cacheRead: 0.5 },
   'claude-opus-4-6':   { input: 5.0,  output: 25.0, cacheCreation: 6.25,  cacheRead: 0.5 },
   'claude-opus-4-5':   { input: 5.0,  output: 25.0, cacheCreation: 6.25,  cacheRead: 0.5 },
-  // Sonnet 5.5 (released 2026-09-28) keeps Sonnet 5's prices. It has its own row so
-  // the longest-prefix resolver never ties its price to the 'claude-sonnet-5' key.
-  'claude-sonnet-5-5': { input: 2.0,  output: 10.0, cacheCreation: 2.5,   cacheRead: 0.2 },
+  // Sonnet 5.5 (released 2026-09-28) keeps Sonnet 5's input/output/cache-write prices
+  // but reads cache at $0.10 (5% of input, Sonnet 5 pays $0.20). Its own row keeps the
+  // longest-prefix resolver from pricing it through the 'claude-sonnet-5' key.
+  'claude-sonnet-5-5': { input: 2.0,  output: 10.0, cacheCreation: 2.5,   cacheRead: 0.1 },
   // Sonnet 5's $2/$10 launch price became its standard price (the planned rise to
   // $3/$15 on 2026-09-01 was cancelled).
   'claude-sonnet-5':   { input: 2.0,  output: 10.0, cacheCreation: 2.5,   cacheRead: 0.2 },
   'claude-sonnet-4-6': { input: 3.0,  output: 15.0, cacheCreation: 3.75,  cacheRead: 0.3 },
   'claude-sonnet-4-5': { input: 3.0,  output: 15.0, cacheCreation: 3.75,  cacheRead: 0.3 },
   'claude-haiku-4-5':  { input: 1.0,  output: 5.0,  cacheCreation: 1.25,  cacheRead: 0.1 },
+  // Fable 5.2 (released 2026-11-09) is 20% cheaper than Fable 5.1: $8/$40 input/output,
+  // cache write $10 (input x 1.25), cache read $0.20 (2.5% of input). Its own row keeps
+  // the longest-prefix resolver from falling back to the pricier 'claude-fable-5' key.
+  'claude-fable-5-2':  { input: 8.0,  output: 40.0, cacheCreation: 10.0,  cacheRead: 0.2 },
   // Fable 5.1 shares Fable 5's input/output rates but reads cache at $0.25/MTok.
   'claude-fable-5-1':  { input: 10.0, output: 50.0, cacheCreation: 12.5,  cacheRead: 0.25 },
   'claude-fable-5':    { input: 10.0, output: 50.0, cacheCreation: 12.5,  cacheRead: 1.0 },

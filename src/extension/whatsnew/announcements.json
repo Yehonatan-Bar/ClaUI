@@ -2,6 +2,25 @@
   "$comment": "Bundled What's New entries shown after an update (toast + in-panel banner). Add ONE entry per release that ships user-visible features; bug-fix-only releases get no entry and stay silent. 'version' is the EARLIEST extension version allowed to show the entry (vsce publish patch may assign a higher number, that is fine). 'id' must be unique and must never change once shipped. Newest entries can go anywhere in the list; the extension sorts by version.",
   "announcements": [
     {
+      "id": "2026-11-10-fable-5-2",
+      "version": "0.1.249",
+      "date": "2026-11-10",
+      "title": "Claude Fable 5.2",
+      "titleHe": "Claude Fable 5.2",
+      "highlights": [
+        "Pick Claude Fable 5.2 from the Model dropdown in the AI chip - Anthropic's most capable model, with a 1M-token context window.",
+        "Fable 5.2 costs 20% less than Fable 5.1, and ClaUi's cost and usage tracking already uses its lower rates.",
+        "Speed > Fast in the AI chip now also speeds up Fable 5.2 replies, at a higher price.",
+        "Fable 5.2 needs Claude Code CLI 2.1.321 or newer - update it with: claude update."
+      ],
+      "highlightsHe": [
+        "בחרו את Claude Fable 5.2 מתפריט המודל בצ'יפ ה-AI - המודל החזק ביותר של Anthropic, עם חלון הקשר של מיליון טוקנים.",
+        "Fable 5.2 זול ב-20 אחוז מ-Fable 5.1, ומעקב העלויות והשימוש ב-ClaUi כבר משתמש בתעריפים הנמוכים שלו.",
+        "האפשרות Speed > Fast בצ'יפ ה-AI מאיצה עכשיו גם את התשובות של Fable 5.2, במחיר גבוה יותר.",
+        "Fable 5.2 דורש Claude Code CLI בגרסה 2.1.321 ומעלה - עדכנו עם: claude update."
+      ]
+    },
+    {
       "id": "2026-10-29-remote-control-phone-web",
       "version": "0.1.248",
       "date": "2026-10-29",

@@ -1,5 +1,20 @@
 # ClaUi - Changelog
 
+## v0.1.250 - 2026-11-10
+
+**Feature: Claude Fable 5.2 is selectable**
+
+- Added `claude-fable-5-2` (Claude Fable 5.2, released 2026-11-09) to the Model dropdown (`CLAUDE_MODEL_OPTIONS` in `claudeModelDisplay.ts`) and the `claudeMirror.model` setting enum, at the top of the Fable group directly under `Default`. It is Anthropic's most capable widely released model: 1M-token context window, 128K max output, adaptive thinking always on, default effort `high`
+- Cost and usage tracking price it correctly: Fable 5.2 is 20% cheaper than Fable 5.1 ($8/$40 input/output, cache write $10, cache read $0.20), so it gets its own row in both `DEFAULT_PRICES` (`server/src/usage/PriceDefaults.ts`) and `LOCAL_PRICES` (`DeveloperUsageReporter.ts`) instead of falling back to Fable 5's row through the longest-prefix resolver
+- `getModelMaxContext()` reports its 1M-token window, so the context-usage gauge scales correctly
+- Fast mode texts (the `claudeMirror.fastMode` description, the Speed tooltip, the docs) now name the models Anthropic supports: Fable 5.2 ($16/$80 in fast mode), Opus 5.5, Opus 5 and Opus 4.8. Opus 4.7 and 4.6 no longer support it
+- Needs Claude Code CLI 2.1.321 or newer (where it is also the CLI's default Fable model). An older CLI still runs it but logs `unrecognized_model` and assumes a 200K window for its own auto-compaction
+- Admin usage server: a `prices.json` saved before a model shipped now gains that model's default price row on startup (`UsageStore.loadConfig`; saved rows are never overwritten). Before, an existing server priced `claude-fable-5-2` as `claude-fable-5` through the longest-prefix match ($10/$50 and $1.00 cache reads)
+- Fix: Sonnet 5.5 cache reads are priced at $0.10 per 1M (5% of input, per Anthropic's price list) instead of $0.20, in both price tables. A server whose admin already saved prices keeps its saved Sonnet 5.5 row; edit it in the dashboard
+- Fix: the "Yes, clear context (N% used)" option of the plan approval bar measures against the active model's context window (1M on Fable 5.2 and the other 1M models) instead of a fixed 200K, so it no longer shows about 5x too much
+- The `claudeMirror.effortLevel` Default description names the real model defaults: High on Fable 5.2 and Sonnet 5.5, Medium on Opus 5.5
+- Tests: `npm run test:claude-models`
+
 ## v0.1.249 - 2026-10-29
 
 **Feature: Remote Control (Phone & Web)**

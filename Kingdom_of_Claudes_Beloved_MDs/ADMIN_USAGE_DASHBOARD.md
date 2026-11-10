@@ -123,15 +123,19 @@ Windows: `today`, `7d`, `30d` (default), `quarter`. Always bucketed by server-re
 |---|---|---|---|---|
 | claude-opus-5-5 | 4.00 | 20.00 | 5.00 | 0.20 |
 | claude-opus-5 / 4-8 / 4-7 / 4-6 / 4-5 | 5.00 | 25.00 | 6.25 | 0.50 |
-| claude-sonnet-5-5 / 5 | 2.00 | 10.00 | 2.50 | 0.20 |
+| claude-sonnet-5-5 | 2.00 | 10.00 | 2.50 | 0.10 |
+| claude-sonnet-5 | 2.00 | 10.00 | 2.50 | 0.20 |
 | claude-sonnet-4-6 / 4-5 | 3.00 | 15.00 | 3.75 | 0.30 |
 | claude-haiku-4-5 | 1.00 | 5.00 | 1.25 | 0.10 |
+| claude-fable-5-2 | 8.00 | 40.00 | 10.00 | 0.20 |
 | claude-fable-5-1 | 10.00 | 50.00 | 12.50 | 0.25 |
 | claude-fable-5 | 10.00 | 50.00 | 12.50 | 1.00 |
 
-cacheCreation = input x 1.25 (5-min TTL, Claude Code default); cacheRead = input x 0.1, except claude-fable-5-1 (flat $0.25/1M) and claude-opus-5-5 (input x 0.05). Currency defaults to USD; a configurable `exchangeRate` allows a different display currency without hardcoding one.
+cacheCreation = input x 1.25 (5-min TTL, Claude Code default); cacheRead = input x 0.1, except claude-fable-5-2 and claude-fable-5-1 (input x 0.025) and claude-opus-5-5 and claude-sonnet-5-5 (input x 0.05). Fast mode's price premium (for example Fable 5.2 at $16/$80) is not modeled. Currency defaults to USD; a configurable `exchangeRate` allows a different display currency without hardcoding one.
 
-These rows seed a new price list only. A server that already has a saved `prices.json` keeps its saved rows (`UsageStore.loadConfig`), so an admin adds or corrects rows for newly released models in the dashboard.
+These rows seed a new price list. A server that already has a saved `prices.json` keeps every saved row, and on startup `UsageStore.loadConfig` adds any default row whose model key is missing from the file (logged as `UsageStore: added default price rows missing from prices.json: ...`). A newly released model therefore gets its real price after a server upgrade instead of being priced as an older sibling through the longest-prefix match (for example `claude-fable-5-2` as `claude-fable-5`). Saved rows are never overwritten, so admin edits always win; the merged rows are written to `prices.json` the next time the admin saves prices.
+
+The dashboard's "weighted tokens" metric uses fixed, model-agnostic multipliers (`WEIGHTS` in `CostCalculator.ts`, the same as the client's `TokenUsageRatioTracker`): input 1x, output 5x, cache write 1.25x, cache read 0.1x. It is never used for dollar cost. For models whose cache reads cost less than 10% of input (Fable 5.2 and 5.1 at 2.5%, Opus 5.5 and Sonnet 5.5 at 5%), weighted totals overstate cache reads; dollar figures always use the per-model rows above.
 
 ---
 

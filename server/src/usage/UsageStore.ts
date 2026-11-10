@@ -123,6 +123,20 @@ export class UsageStore {
         prices: (parsed.prices && typeof parsed.prices === 'object') ? parsed.prices as Record<string, PriceRow> : base.prices,
         updatedAt: parsed.updatedAt ?? base.updatedAt,
       };
+      // A prices.json saved before a model shipped has no row for it, so the
+      // longest-prefix resolver would price it as an older sibling (e.g.
+      // claude-fable-5-2 as claude-fable-5). Add the missing default rows; saved
+      // rows always win, so admin edits are never overwritten.
+      const addedDefaultKeys: string[] = [];
+      for (const [modelKey, defaultRow] of Object.entries(base.prices)) {
+        if (!Object.prototype.hasOwnProperty.call(this.config.prices, modelKey)) {
+          this.config.prices[modelKey] = defaultRow;
+          addedDefaultKeys.push(modelKey);
+        }
+      }
+      if (addedDefaultKeys.length > 0) {
+        this.log(`UsageStore: added default price rows missing from prices.json: ${addedDefaultKeys.join(', ')}`);
+      }
       // Always guarantee an "unknown" fallback row exists.
       if (!this.config.prices['unknown']) {
         this.config.prices['unknown'] = { input: 0, output: 0, cacheCreation: 0, cacheRead: 0 };
