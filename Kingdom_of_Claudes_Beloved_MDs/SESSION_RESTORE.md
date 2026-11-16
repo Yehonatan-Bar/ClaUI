@@ -36,6 +36,7 @@ interface OpenTabSnapshotEntry {
   orderInGroup?: number;          // Sibling order within its parent group
   tabKind?: 'chat' | 'search';   // Tab kind: 'chat' (default) or 'search' (Smart Search)
   searchModel?: string;           // Model for Smart Search tabs (used on restore)
+  selectedModel?: string;         // Tab's model picker selection ('' = Default, bridge:* for bridge tabs)
   lastFocusedAt?: string;         // ISO timestamp (for most-recent selection)
   tabOrder?: number;              // Visual position 0-based (assigned on shutdown)
 }
@@ -60,7 +61,7 @@ Core changes:
      - Check if active tab falls outside kept set
      - If yes, swap it to guarantee inclusion
      - Re-sort by `tabOrder ?? tabNumber` for creation sequence
-   - Per-entry config (account profile / Happy CLI path / bridge command + selection / worktree) is applied via `applyEntryConfigToTab()`
+   - Per-entry config (account profile / Happy CLI path / bridge command + selection / Claude model selection / worktree) is applied via `applyEntryConfigToTab()`. A regular Claude tab gets its saved explicit model back via `SessionTab.restoreSelectedModel()`, so it resumes on and shows its own model instead of the global default (details in `CLAUDE_MODEL_CONTROLS.md`)
    - An entry marked `hibernated` (a deep-hibernated tab at reload time, see `TAB_HIBERNATION.md`) is restored as a **live placeholder tab** in the tab bar: `prepareForLazyResume(...)` then `hibernateDeep({ armWake:false })`, armed with the lazy tabs afterward. No CLI, no React app until the user focuses it.
 
 2. **Merge Strategy** (repopulation after partial restore):

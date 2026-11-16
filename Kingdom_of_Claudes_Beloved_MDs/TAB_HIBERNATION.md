@@ -71,7 +71,7 @@ While deep-hibernated, `postMessage` drops all messages (the placeholder has no 
 `wakeFromDeepHibernation(trigger)` (focus on the tab, or a click on the placeholder page):
 1. Clears every sleep flag, resets webview-ready state.
 2. Rebuilds the real app: `panel.webview.html = buildWebviewHtml(...)`.
-3. Restores normal visuals and calls `startSession({ resume: sid })` - full CLI spawn + conversation history reload, exactly like a boot-time lazy wake. Messages posted before the fresh webview's `ready` queue and flush normally.
+3. Restores normal visuals and calls `startSession({ resume: sid })` - full CLI spawn + conversation history reload, exactly like a boot-time lazy wake. Messages posted before the fresh webview's `ready` queue and flush normally. The spawn runs on the tab's own model (`startSession()` resolves it via `resolveTabSpawnModel()`, see `CLAUDE_MODEL_CONTROLS.md`), not on the global `claudeMirror.model`, which may have changed in another tab or window while the tab slept.
 
 ## Interaction with Restore-on-Startup
 

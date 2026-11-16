@@ -296,11 +296,15 @@ Codex tabs work the same way: `CodexMessageHandler.sendCodexModelSetting()` send
 `session.getCurrentModel()` (per-session) and the `claudeMirror.codex.model` watch
 branch is likewise omitted.
 
-**Known limitation:** the per-session selection is not persisted across a full
-window reload — a restored tab re-seeds `selectedModel` from `claudeMirror.model`
-at construction, and the resume then spawns on that same re-seeded model (via
-`resumeSpawnModelOption()`), so the picker stays consistent with the running
-model but an explicit pre-reload pick is not restored.
+**Across a window reload:** every persist of the open-tabs snapshot writes each
+live tab's `getSelectedModel()` (including `''` for Default) into
+`OpenTabSnapshotEntry.selectedModel`. On restore, `TabManager.applyEntryConfigToTab()`
+calls `SessionTab.restoreSelectedModel()` for regular Claude tabs (bridge tabs use
+`restoreBridgeSelection()`), before the resume or lazy/deep wake. Only an explicit
+model id is restored (`restorableTabModel()` in `tabSpawnModel.ts`); a saved Default
+or a legacy entry without the field keeps the constructor seed, because a restored
+tab has no running session yet and a Default selection would spawn on the
+configured default anyway, so showing that default keeps the picker equal to what runs.
 
 ### Live switching
 
@@ -327,16 +331,30 @@ and restores non-sleeping tab visuals.
 
 Model selection is **per-tab** (`selectedModel`) and the global
 `claudeMirror.model` config is deliberately **not** broadcast to open sessions.
-Every path that resumes/respawns an existing session therefore carries the tab's
-own model via `SessionTab.resumeSpawnModelOption()`, which resolves
-`this.selectedModel || this.currentModel || undefined` (explicit picker choice
-first, then the CLI-reported runtime model, else the config default). It is
-spread **before** `bridgeModelSpawnOption()` so a bridge tab's namespaced
-`bridge:*` value still wins.
+`ClaudeProcessManager.start()` falls back to that global setting whenever it gets
+no model, and the global setting follows the last pick in **any** tab or window.
+So every spawn carries the tab's own model, resolved by the pure helper
+`resolveTabSpawnModel()` (`src/extension/session/tabSpawnModel.ts`, unit-tested in
+`tests/unit/tabSpawnModel.test.ts`):
 
-Without this, these paths fell back to the global `claudeMirror.model` setting,
-so a tab shown as (say) Opus could silently resume on whatever model another tab
-last wrote to config (e.g. Fable). The paths that use it:
+1. an explicit model passed by the caller, else
+2. the tab's picker selection (`selectedModel`), else
+3. on resume only, the CLI-reported runtime model (`currentModel`), so a Default
+   tab wakes on the model its session was already running; a fresh start never
+   uses it (it belongs to the previous session), else
+4. `undefined`, which lets `ClaudeProcessManager.start()` apply the config default.
+
+This invariant ("the model the picker shows is the model that runs") is applied in
+two places, both placed **before** `bridgeModelSpawnOption()` so a bridge tab's
+namespaced `bridge:*` value still wins:
+
+- **`SessionTab.startSession()`** always passes the resolved model to
+  `processManager.start()`. This covers every caller that passes no model:
+  `wakeFromDeepHibernation()` (focus or placeholder click on a deep-hibernated
+  tab), the boot lazy-wake of a restored tab, the eager restore of the active tab,
+  move-session-to-worktree, the deferred first spawn, and clear/new session.
+- **`SessionTab.resumeSpawnModelOption()`** (same helper, `isResume: true`) for the
+  paths that call `processManager.start()` directly:
 
 - `wakeFromHibernation()` — waking a light-hibernated tab
 - `beginSilentResume()` — silent crash recovery
@@ -644,8 +662,13 @@ additionally sends `defaultModelHint`
   `writeFastModeSettingsFile()`
 - `src/extension/session/SessionTab.ts` — `switchModel()` live-switch logic;
   per-tab `selectedModel` field (seeded from config at construction) + `getSelectedModel()`;
-  `resumeSpawnModelOption()` (carries the tab's model onto every resume/respawn) and
+  `startSession()` spawns on the tab's resolved model; `resumeSpawnModelOption()` (carries
+  the tab's model onto direct resume/respawn paths); `restoreSelectedModel()` (reload restore);
   `supersedeSleepLifecycle()` (clears armed hibernation/silent-resume state on a deliberate restart)
+- `src/extension/session/tabSpawnModel.ts` — pure `resolveTabSpawnModel()` (spawn model
+  precedence) and `restorableTabModel()` (which saved selection a restored tab takes)
+- `src/extension/session/TabManager.ts` — `buildSnapshot()` persists each live tab's
+  `selectedModel`; `applyEntryConfigToTab()` restores it before resume/wake
 - `src/extension/webview/CodexMessageHandler.ts` — Codex `setModel` case,
   `sendCodexModelSetting()` (sends per-session `session.getCurrentModel()`; config
   watch omits `claudeMirror.codex.model`)

@@ -2043,6 +2043,11 @@ export class TabManager {
       // Restore the picker selection + in-memory backend key so the first
       // cross-backend switch after reload is detected correctly.
       tab.restoreBridgeSelection(entry.selectedModel);
+    } else if (entry.provider === 'claude' && tab instanceof SessionTab) {
+      // Regular Claude tabs: restore the tab's own model pick so it resumes on
+      // (and its picker shows) that model, not the global default, which follows
+      // the last pick in any tab or window. Must run before resume/lazy-wake.
+      tab.restoreSelectedModel(entry.selectedModel);
     }
 
     // Re-apply the worktree so the session spawns in the same tree (must run
@@ -2158,10 +2163,10 @@ export class TabManager {
     for (const [tabId, entry] of this.snapshotEntries) {
       const tab = this.tabs.get(tabId);
       if (tab instanceof SessionTab) {
-        const selected = tab.getSelectedModel();
-        if (selected) {
-          entry.selectedModel = selected;
-        }
+        // The live tab is the source of truth, including Default (''): skipping
+        // '' would keep an older explicit pick in the entry and restore it after
+        // a reload even though the user had switched the tab to Default.
+        entry.selectedModel = tab.getSelectedModel();
         // Keep the deep-hibernation flag truthful for live tabs so a reload
         // restores them as sleeping placeholders (preserved-* entries have no
         // live tab and are never touched here).

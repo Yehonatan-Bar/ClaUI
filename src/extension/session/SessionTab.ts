@@ -28,6 +28,7 @@ import {
   isBridgeCliCommand,
   isBridgeModelValue,
 } from '../bridge/BridgeProviderService';
+import { resolveTabSpawnModel, restorableTabModel } from './tabSpawnModel';
 import { buildWebviewHtml, buildSleepingPlaceholderHtml } from '../webview/WebviewProvider';
 import type { SkillGenService } from '../skillgen/SkillGenService';
 import type { TokenUsageRatioTracker } from './TokenUsageRatioTracker';
@@ -1660,6 +1661,17 @@ export class SessionTab implements WebviewBridge {
     this.bridgeBackend = bridgeBackendKey(model);
   }
 
+  /** Restore a Claude tab's own model pick after a window reload. The snapshot
+   *  persists every tab's selection, but the constructor seeds the picker from
+   *  the global default, so without this a restored tab showed and ran whatever
+   *  was picked last in any tab instead of its own model. Only explicit model
+   *  ids are restored (see restorableTabModel); call before the first spawn. */
+  restoreSelectedModel(model: string | undefined): void {
+    const restored = restorableTabModel(model, isBridgeModelValue);
+    if (!restored) return;
+    this.selectedModel = restored;
+  }
+
   /** Spawn option forcing a bridge tab's namespaced `bridge:*` model onto a
    *  resume/respawn. The bridge runtime needs an explicit backend whenever its
    *  per-session store has no entry yet (e.g. a session spawned but never
@@ -1686,7 +1698,13 @@ export class SessionTab implements WebviewBridge {
    *  the user had switched to Opus). Spread this BEFORE bridgeModelSpawnOption()
    *  so a bridge tab's namespaced `bridge:*` value still wins. */
   private resumeSpawnModelOption(): { model?: string } {
-    return { model: this.selectedModel || this.currentModel || undefined };
+    return {
+      model: resolveTabSpawnModel({
+        selectedModel: this.selectedModel,
+        currentModel: this.currentModel,
+        isResume: true,
+      }),
+    };
   }
 
   /** Take over the process lifecycle from any armed sleep/recovery cycle before a
@@ -1827,9 +1845,20 @@ export class SessionTab implements WebviewBridge {
 
     await this.processManager.start({
       ...(options ?? {}),
+      // Spawn on THIS tab's model when the caller passes none (deep-hibernation
+      // wake, boot lazy-wake, restore, clear/new session). Without it the spawn
+      // falls back to the GLOBAL claudeMirror.model, which follows the last pick
+      // in any tab or window, so the tab could run a model its picker does not
+      // show. See tabSpawnModel.ts.
+      model: resolveTabSpawnModel({
+        explicitModel: options?.model,
+        selectedModel: this.selectedModel,
+        currentModel: this.currentModel,
+        isResume: !!options?.resume,
+      }),
       // Force the correct bridge:* model onto a bridge tab's (re)spawn — resume
       // and lazy-wake pass no model; see bridgeModelSpawnOption. Spread AFTER
-      // options so it overrides any wrong value for bridge tabs.
+      // the model so it overrides any wrong value for bridge tabs.
       ...this.bridgeModelSpawnOption(),
       cwd: effectiveCwd,
       cliPathOverride: this.cliPathOverride ?? undefined,
