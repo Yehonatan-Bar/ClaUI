@@ -43,6 +43,12 @@ export const DEFAULT_PRICES: Record<string, PriceRow> = {
   // Fable 5.1 shares Fable 5's input/output rates but reads cache at $0.25/MTok.
   'claude-fable-5-1':  { input: 10.0, output: 50.0, cacheCreation: 12.5,  cacheRead: 0.25 },
   'claude-fable-5':    { input: 10.0, output: 50.0, cacheCreation: 12.5,  cacheRead: 1.0 },
+  // Mythos models (limited availability) are priced exactly like the Fable model of
+  // the same version; each needs its own row so the longest-prefix resolver never
+  // prices 'claude-mythos-5-2' through the pricier 'claude-mythos-5' key.
+  'claude-mythos-5-2': { input: 8.0,  output: 40.0, cacheCreation: 10.0,  cacheRead: 0.2 },
+  'claude-mythos-5-1': { input: 10.0, output: 50.0, cacheCreation: 12.5,  cacheRead: 0.25 },
+  'claude-mythos-5':   { input: 10.0, output: 50.0, cacheCreation: 12.5,  cacheRead: 1.0 },
   // Fallback row for any model id we have no price for. Kept at zero so unknown
   // tokens are never silently mispriced; their volume is surfaced separately as
   // "unpriced tokens" so an admin knows to add a real row.

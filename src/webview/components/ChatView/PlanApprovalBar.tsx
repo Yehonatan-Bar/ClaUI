@@ -157,7 +157,7 @@ export const PlanApprovalBar: React.FC = () => {
   );
 
   // Calculate context usage percentage against the active model's window
-  // (1M for Fable/Opus 5.x/Sonnet 5.x, 200K for older models), like the status bar.
+  // (1M for Fable/Mythos/Opus 5.x/Sonnet 5.x, 200K for older models), like the status bar.
   const contextPercent = useMemo(() => {
     const tokens = cost?.inputTokens ?? 0;
     if (tokens <= 0) return 0;

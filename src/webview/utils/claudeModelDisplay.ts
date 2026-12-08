@@ -4,6 +4,10 @@ export interface ClaudeModelOption {
 }
 
 export const CLAUDE_MODEL_OPTIONS: ClaudeModelOption[] = [
+  // Mythos models are limited-availability: only organizations Anthropic has
+  // verified can run them; for everyone else the CLI reports the model as unavailable.
+  { label: 'Mythos 5.2', value: 'claude-mythos-5-2' },
+  { label: 'Mythos 5.1', value: 'claude-mythos-5-1' },
   { label: 'Mythos 5 (Blocked)', value: 'claude-mythos-5' },
   { label: 'Default', value: '' },
   { label: 'Fable 5.2', value: 'claude-fable-5-2' },

@@ -8,8 +8,8 @@ const CLAUDE_FAST_MODE_OPTIONS: Array<{ label: string; value: 'off' | 'fast' }> 
 ];
 
 /**
- * Claude Fast mode selector. Fast mode (~2.5x output speed, Fable 5.2 and
- * Opus 5.5/5/4.8 only) is applied via a settings override when the next session
+ * Claude Fast mode selector. Fast mode (~2.5x output speed, Fable 5.2,
+ * Mythos 5.2 and Opus 5.5/5/4.8 only) is applied via a settings override when the next session
  * starts, mirroring how the effort level is applied.
  */
 export const ClaudeFastModeSelector: React.FC = () => {
@@ -28,7 +28,7 @@ export const ClaudeFastModeSelector: React.FC = () => {
         className="model-selector-select"
         value={selectedClaudeFastMode ? 'fast' : 'off'}
         onChange={handleFastModeChange}
-        data-tooltip="Claude Fast mode (~2.5x faster output on Fable 5.2 and Opus, costs more; applies on next session start)"
+        data-tooltip="Claude Fast mode (~2.5x faster output on Fable 5.2, Mythos 5.2 and Opus, costs more; applies on next session start)"
       >
         {CLAUDE_FAST_MODE_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>

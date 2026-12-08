@@ -57,6 +57,10 @@ const LOCAL_PRICES: Record<string, TokenTypeCounts> = {
   // the price, so it needs its own row rather than the prefix fallback.
   'claude-fable-5-1': { input: 10, output: 50, cacheCreation: 12.5, cacheRead: 0.25 },
   'claude-fable-5': { input: 10, output: 50, cacheCreation: 12.5, cacheRead: 1.0 },
+  // Each Mythos model is priced exactly like the Fable model of the same version.
+  'claude-mythos-5-2': { input: 8, output: 40, cacheCreation: 10, cacheRead: 0.2 },
+  'claude-mythos-5-1': { input: 10, output: 50, cacheCreation: 12.5, cacheRead: 0.25 },
+  'claude-mythos-5': { input: 10, output: 50, cacheCreation: 12.5, cacheRead: 1.0 },
 };
 const WEIGHTS: TokenTypeCounts = { input: 1, output: 5, cacheCreation: 1.25, cacheRead: 0.1 };
 

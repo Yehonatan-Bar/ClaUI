@@ -374,9 +374,9 @@ claude-code-mirror/
 |       |   |   +-- CustomSnippetPanel.tsx #  Config panel for the custom snippet button (text, Save, Clear)
 |       |   |   +-- CodexConsultPanel.tsx #   Input panel for Codex GPT expert consultation
 |       |   +-- ModelSelector/
-|       |   |   +-- ModelSelector.tsx          #   Claude model dropdown (Fable 5.2/5.1/5, Opus 5.5, Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 5.5/4.5, Mythos 5 [Blocked])
+|       |   |   +-- ModelSelector.tsx          #   Claude model dropdown (Mythos 5.2/5.1 + Mythos 5 [Blocked], Fable 5.2/5.1/5, Opus 5.5, Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 5.5/4.5)
 |       |   |   +-- ClaudeEffortSelector.tsx   #   Claude thinking effort dropdown (Low/Medium/High/XHigh/Max)
-|       |   |   +-- ClaudeFastModeSelector.tsx  #   Claude Speed dropdown (Default / Fast, Fable 5.2 + Opus 5.5/5/4.8)
+|       |   |   +-- ClaudeFastModeSelector.tsx  #   Claude Speed dropdown (Default / Fast, Fable 5.2 + Mythos 5.2 + Opus 5.5/5/4.8)
 |       |   |   +-- CodexModelSelector.tsx     #   Codex model dropdown (dynamic cache + fallback options)
 |       |   |   +-- CodexReasoningEffortSelector.tsx # Codex reasoning effort dropdown
 |       |   |   +-- CodexServiceTierSelector.tsx # Codex Speed dropdown (Default / Fast)
@@ -552,7 +552,7 @@ claude-code-mirror/
     +-- ACTIVITY_SUMMARIZER.md            #   Periodic activity summary via Haiku
     +-- ADVENTURE_WIDGET.md              #   Pixel-art dungeon crawler session visualizer
     +-- CLAUDE_AUTH_LOGIN_LOGOUT.md      #   Claude CLI account login/logout/status integration
-    +-- CLAUDE_MODEL_CONTROLS.md         #   Claude model (incl. Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5), thinking effort, and fast mode controls
+    +-- CLAUDE_MODEL_CONTROLS.md         #   Claude model (incl. Mythos 5.2/5.1, Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5), thinking effort, and fast mode controls
     +-- CODEX_FAST_MODE.md              #   Codex Fast mode selector + CLI service tier override
     +-- CUSTOM_SNIPPET_BUTTON.md         #   Configurable text snippet button that injects text into the input
     +-- DOUBLE_CLICK_FOCUS_FIX_2026-03.md #   Focus hardening for click reliability + rollback guide
@@ -902,9 +902,9 @@ Workstream Map parity: `CodexMessageHandler` receives the shared `WorkstreamMana
 | `claudeMirror.showWhatsNew` | `true` | After an update that ships announced features, show a one-time toast and the in-panel What's New banner. Off = silent; `ClaUi: What's New` still works. See `WHATS_NEW.md` |
 | `claudeMirror.activitySummary` | `true` | Periodically summarize tool activity in busy indicator via Haiku |
 | `claudeMirror.activitySummaryThreshold` | `3` | Tool uses before triggering an activity summary (1-10) |
-| `claudeMirror.model` | `""` | Claude model to use for new sessions (empty = CLI default; choices include Fable 5.2, Fable 5.1, Fable 5, Opus 5.5, Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 5.5, Haiku 4.5, and Mythos 5 [Blocked]; Sonnet 5.5 needs Claude Code CLI 2.1.284+, Haiku 5.5 needs 2.1.293+, Fable 5.2 needs 2.1.321+) |
+| `claudeMirror.model` | `""` | Claude model to use for new sessions (empty = CLI default; choices include Mythos 5.2 and Mythos 5.1 (limited availability: Anthropic-verified organizations only), Mythos 5 [Blocked], Fable 5.2, Fable 5.1, Fable 5, Opus 5.5, Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 5.5, and Haiku 4.5; Sonnet 5.5 needs Claude Code CLI 2.1.284+, Haiku 5.5 needs 2.1.293+, Fable 5.2 needs 2.1.321+) |
 | `claudeMirror.effortLevel` | `""` | Claude thinking effort level (empty = model default; choices: low/medium/high/xhigh/max) |
-| `claudeMirror.fastMode` | `false` | Claude Fast mode: ~2.5x faster output on Fable 5.2 and Opus 5.5/5/4.8, costs more, no effect on other models; applied via a `--settings` overlay on next session start |
+| `claudeMirror.fastMode` | `false` | Claude Fast mode: ~2.5x faster output on Fable 5.2, Mythos 5.2 and Opus 5.5/5/4.8, costs more, no effect on other models; applied via a `--settings` overlay on next session start |
 | `claudeMirror.permissionMode` | `"full-access"` | Permission mode: "full-access" (all tools) or "supervised" (read-only tools only) |
 | `claudeMirror.remoteControl.mode` | `"auto"` | Remote Control (MCP / HTTP) server: `auto` = starts when a local client connects, `on` = from startup, `off` = never. See `REMOTE_CONTROL_MCP.md` |
 | `claudeMirror.remoteControl.port` | `0` | Remote Control port on 127.0.0.1 (0 = automatic; busy fixed port falls back to random) |

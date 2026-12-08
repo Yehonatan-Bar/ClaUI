@@ -131,6 +131,55 @@ test('DEFAULT_PRICES: Fable 5.2 resolves to its own $8/$40 row', () => {
   assert.deepEqual(DEFAULT_PRICES['claude-fable-5-2'], { input: 8, output: 40, cacheCreation: 10, cacheRead: 0.2 });
 });
 
+test('CLAUDE_MODEL_OPTIONS: Mythos 5.2 and 5.1 are selectable above the blocked Mythos 5', () => {
+  const values = CLAUDE_MODEL_OPTIONS.map((option) => option.value);
+  assert.deepEqual(values.slice(0, 4), ['claude-mythos-5-2', 'claude-mythos-5-1', 'claude-mythos-5', '']);
+  const labels = CLAUDE_MODEL_OPTIONS.slice(0, 3).map((option) => option.label);
+  assert.deepEqual(labels, ['Mythos 5.2', 'Mythos 5.1', 'Mythos 5 (Blocked)']);
+});
+
+test('getClaudeModelLabel: Mythos 5.2 and 5.1 are not shadowed by the shorter Mythos 5 id', () => {
+  assert.equal(getClaudeModelLabel('claude-mythos-5-2'), 'Mythos 5.2');
+  assert.equal(getClaudeModelLabel('claude-mythos-5-2-20261109'), 'Mythos 5.2');
+  assert.equal(getClaudeModelLabel('claude-mythos-5-1'), 'Mythos 5.1');
+  assert.equal(getClaudeModelLabel('claude-mythos-5'), 'Mythos 5 (Blocked)');
+});
+
+test('getModelMaxContext: every Mythos model has a 1M-token window', () => {
+  assert.equal(getModelMaxContext('claude-mythos-5-2'), 1_000_000);
+  assert.equal(getModelMaxContext('claude-mythos-5-1'), 1_000_000);
+  assert.equal(getModelMaxContext('claude-mythos-5'), 1_000_000);
+});
+
+test('DEFAULT_PRICES: each Mythos model resolves to its own row, priced like the same-version Fable', () => {
+  assert.equal(resolvePriceKey('claude-mythos-5-2', DEFAULT_PRICES), 'claude-mythos-5-2');
+  assert.equal(resolvePriceKey('claude-mythos-5-2-20261109', DEFAULT_PRICES), 'claude-mythos-5-2');
+  assert.equal(resolvePriceKey('claude-mythos-5-1', DEFAULT_PRICES), 'claude-mythos-5-1');
+  assert.equal(resolvePriceKey('claude-mythos-5', DEFAULT_PRICES), 'claude-mythos-5');
+  assert.deepEqual(DEFAULT_PRICES['claude-mythos-5-2'], DEFAULT_PRICES['claude-fable-5-2']);
+  assert.deepEqual(DEFAULT_PRICES['claude-mythos-5-1'], DEFAULT_PRICES['claude-fable-5-1']);
+  assert.deepEqual(DEFAULT_PRICES['claude-mythos-5'], DEFAULT_PRICES['claude-fable-5']);
+  assert.deepEqual(DEFAULT_PRICES['claude-mythos-5-2'], { input: 8, output: 40, cacheCreation: 10, cacheRead: 0.2 });
+});
+
+test('DeveloperUsageReporter: a Mythos 5.2 turn is priced at the Mythos 5.2 rates', () => {
+  const storedState = new Map<string, unknown>();
+  const fakeGlobalState = {
+    get: (key: string) => storedState.get(key),
+    update: async (key: string, value: unknown) => { storedState.set(key, value); },
+    keys: () => [...storedState.keys()],
+  };
+  const fakeSecrets = { get: async () => undefined, store: async () => undefined, delete: async () => undefined, onDidChange: () => ({ dispose() {} }) };
+  const fakeConfig = { get: (_key: string, defaultValue?: unknown) => defaultValue };
+  const reporter = new DeveloperUsageReporter(
+    fakeGlobalState as never, fakeSecrets as never, () => fakeConfig as never, 'test-machine', () => undefined,
+  );
+  reporter.recordTurn({ inputTokens: 1_000, outputTokens: 2_000, cacheCreationTokens: 10_000, cacheReadTokens: 50_000, model: 'claude-mythos-5-2' });
+  // 1K x $8 + 2K x $40 + 10K x $10 + 50K x $0.20 (per 1M) = $0.198
+  assert.ok(Math.abs(reporter.getMyUsageSnapshot().estimatedCostUsd - 0.198) < 1e-12);
+  reporter.dispose();
+});
+
 test('CLAUDE_MODEL_OPTIONS: Sonnet 5.5 is listed directly above Sonnet 5', () => {
   const values = CLAUDE_MODEL_OPTIONS.map((option) => option.value);
   const sonnet55Index = values.indexOf('claude-sonnet-5-5');

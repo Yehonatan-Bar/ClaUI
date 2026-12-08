@@ -1,8 +1,8 @@
 # Claude Model Controls (Model, Thinking Effort, Fast Mode)
 
-Snapshot: 2026-11-10. Model lineup: Fable 5.2, Fable 5.1, Fable 5, Opus 5.5,
-Opus 5, Opus 4.8/4.7/4.6, Sonnet 5.5/5/4.6/4.5, Haiku 5.5/4.5 are selectable;
-Mythos 5 is marked blocked.
+Snapshot: 2026-12-08. Model lineup: Mythos 5.2, Mythos 5.1 (limited availability),
+Fable 5.2, Fable 5.1, Fable 5, Opus 5.5, Opus 5, Opus 4.8/4.7/4.6,
+Sonnet 5.5/5/4.6/4.5, Haiku 5.5/4.5 are selectable; Mythos 5 is marked blocked.
 
 This document covers the three Claude-side controls exposed in the AI chip's
 model area:
@@ -135,6 +135,8 @@ and mirrored in the `claudeMirror.model` enum in `package.json`:
 
 | Label | Model id (`--model` value) |
 |-------|----------------------------|
+| Mythos 5.2 | `claude-mythos-5-2` |
+| Mythos 5.1 | `claude-mythos-5-1` |
 | Mythos 5 (Blocked) | `claude-mythos-5` |
 | Default | `""` (CLI default) |
 | Fable 5.2 | `claude-fable-5-2` |
@@ -156,11 +158,24 @@ If `selectedModel` is a value not present in the list (e.g. a model id typed
 directly into `settings.json`), `ModelSelector` appends a synthetic
 `Custom (<label>)` option so the dropdown can display the current selection.
 
-Mythos 5 (`claude-mythos-5`) is listed first (at the top of the dropdown, above
-`Default`). It is a specialized/preview model — it has no entry in the CLI's
-general model/pricing table and ships a `claude-mythos-preview` variant, so it is
-surfaced for selection but is not a general-availability lineup model. The Fable
-group follows after `Default`, newest first: Fable 5.2 (`claude-fable-5-2`),
+The Mythos group is listed first (at the top of the dropdown, above `Default`),
+newest first: Mythos 5.2 (`claude-mythos-5-2`), Mythos 5.1 (`claude-mythos-5-1`),
+Mythos 5 (`claude-mythos-5`). Mythos models are **limited availability**: only
+organizations Anthropic has verified (for example through its Cyber Verification
+Program) can run them. For any other account the CLI ends the turn with "There's
+an issue with the selected model (...). It may not exist or you may not have
+access to it", so ClaUi lists them without checking access. On this workstation's
+account (checked 2026-12-08 with `claude -p --model <id>` on CLI 2.1.322) Mythos
+5.2 and 5.1 answer, and Mythos 5 returns that no-access error, which is why only
+Mythos 5 carries the `(Blocked)` marker. All three have a 1M-token context window.
+Each is priced exactly like the Fable model of the same version (Mythos 5.2 like
+Fable 5.2, Mythos 5.1 like Fable 5.1, Mythos 5 like Fable 5), and each has its own
+row in both price tables, so the longest-prefix resolver never prices
+`claude-mythos-5-2` through the `claude-mythos-5` row. Mythos 5.2 supports fast
+mode ($16/$80, like Fable 5.2) and defaults to effort `high`. Claude Code CLI
+2.1.322 recognizes both new ids (own 1M window, list-price cost); the CLI changelog
+does not list Mythos releases, so the earliest CLI version that knows them is not
+documented. The Fable group follows after `Default`, newest first: Fable 5.2 (`claude-fable-5-2`),
 Fable 5.1 (`claude-fable-5-1`), Fable 5 (`claude-fable-5`). All three are
 general-availability models with a 1M-token context window, so their labels
 carry no `(Blocked)` marker.
@@ -201,8 +216,8 @@ Opus 5.5.
 
 **Context windows are not uniform.** `getModelMaxContext()` in
 `src/webview/utils/modelContextLimits.ts` returns `1_000_000` for the 1M-context
-models — Fable 5.2, Fable 5.1, Fable 5, Opus 5.5, Opus 5, Opus 4.6/4.7/4.8, Sonnet 5.5, Sonnet 5, Sonnet 4.6, and Haiku 5.5 — and
-`200_000` for other Claude models (Sonnet 4.5, Haiku 4.5, Mythos 5, and older Claude
+models — Fable 5.2, Fable 5.1, Fable 5, Mythos 5.2, Mythos 5.1, Mythos 5, Opus 5.5, Opus 5, Opus 4.6/4.7/4.8, Sonnet 5.5, Sonnet 5, Sonnet 4.6, and Haiku 5.5 — and
+`200_000` for other Claude models (Sonnet 4.5, Haiku 4.5, and older Claude
 models), so the context-usage gauge scales correctly. `inferClaudeModelLabel()`
 also treats `fable` and `mythos` as known families. For Codex (`gpt-*`/`codex`)
 models it takes an optional `codexModelOptions` argument and prefers each model's
@@ -421,7 +436,7 @@ session start)".
 
 | Label | `--effort` value | Notes |
 |-------|------------------|-------|
-| Default | `""` | model default (High on Fable 5.2 and Sonnet 5.5, Medium on Opus 5.5 and Haiku 5.5); no flag passed |
+| Default | `""` | model default (High on Fable 5.2, Mythos 5.2 and Sonnet 5.5, Medium on Opus 5.5 and Haiku 5.5); no flag passed |
 | Low | `low` | efficient, minimal token usage |
 | Medium | `medium` | balanced cost/quality |
 | High | `high` | default for Opus |
@@ -529,12 +544,13 @@ The `Speed` dropdown (`ClaudeFastModeSelector.tsx`) sits below the effort
 dropdown in the AI chip. Options are `Default` and `Fast`. When `Fast` is
 selected, a lightning indicator (the U+21AF glyph) appears in the AI chip beside
 the model name (`.ai-chip-fast` in `global.css`). Tooltip: "Claude Fast mode
-(~2.5x faster output on Fable 5.2 and Opus, costs more; applies on next session start)".
+(~2.5x faster output on Fable 5.2, Mythos 5.2 and Opus, costs more; applies on next session start)".
 
 Fast mode roughly 2.5x's output tokens/sec. It only has an effect on Fable 5.2,
-Opus 5.5, Opus 5 and Opus 4.8 (Opus 5 and 4.8 in research preview; Anthropic removes
-Opus 4.8 fast mode on 2026-11-30); it is a no-op on other models. On supported
-models it costs more: Fable 5.2 $16/$80 per 1M input/output, Opus 5.5 $8/$40.
+Mythos 5.2, Opus 5.5, Opus 5 and Opus 4.8 (Opus 5 and 4.8 in research preview;
+Anthropic removes Opus 4.8 fast mode on 2026-11-30); it is a no-op on other models.
+On supported models it costs more: Fable 5.2 and Mythos 5.2 $16/$80 per 1M
+input/output, Opus 5.5 $8/$40.
 The selector is intentionally **not** gated by the selected model (to avoid the
 control popping in and out of the UI); the CLI decides whether fast mode applies.
 
@@ -615,7 +631,7 @@ a non-empty level, `--settings` only when fast mode is enabled.
 |---------|------|---------|--------|
 | `claudeMirror.model` | string (enum) | `""` | Seeds the model for **new** tabs. Live model switching is per-session (each tab tracks its own selection); a change does not affect already-open sessions |
 | `claudeMirror.effortLevel` | string (enum) | `""` | Thinking effort -> `--effort`; applies on next session start |
-| `claudeMirror.fastMode` | boolean | `false` | Fast mode -> `--settings` overlay; Fable 5.2 and Opus 5.5/5/4.8 only; applies on next session start |
+| `claudeMirror.fastMode` | boolean | `false` | Fast mode -> `--settings` overlay; Fable 5.2, Mythos 5.2 and Opus 5.5/5/4.8 only; applies on next session start |
 
 ---
 
@@ -694,7 +710,7 @@ additionally sends `defaultModelHint`
 - **Effort and fast mode apply on the next session start**, not mid-session.
   This is deliberate: switching mid-session would force a cache miss and (for
   fast mode) extra cost. Only model switches are live.
-- **Fast mode works only on Fable 5.2 and Opus 5.5/5/4.8**; selecting it on any
+- **Fast mode works only on Fable 5.2, Mythos 5.2 and Opus 5.5/5/4.8**; selecting it on any
   other model has no effect (and the UI does not block it).
 - **Fast mode relies on `--settings` merge semantics.** If a future CLI version
   changes `--settings` to replace rather than merge, the overlay would need to
@@ -711,10 +727,10 @@ The two consumer usage features are largely insulated from these controls:
   (incl. Opus 4.8), effort, and fast-mode cost are already baked into the
   percentages it shows — no client-side adjustment.
 - The **Token Ratio dashboard** (`TokenUsageRatioTracker`) buckets per model
-  category, so Opus 4.8 maps to `opus` automatically. Fable models have no
+  category, so Opus 4.8 maps to `opus` automatically. Fable and Mythos models have no
   per-model quota bucket, so their tokens count only in the all-models buckets.
   The per-token-type weights are model-agnostic (cache read 0.1x), so for
-  Fable 5.2/5.1 (cache read 2.5% of input) they overstate cache reads; dollar
+  Fable and Mythos 5.2/5.1 (cache read 2.5% of input) they overstate cache reads; dollar
   costs elsewhere use the per-model price tables. Effort raises token volume
   but not the per-token-type weights. Fast mode's per-token price premium is not
   modeled in the weights; it surfaces as a lower `tokensPerPercent` (quota burns

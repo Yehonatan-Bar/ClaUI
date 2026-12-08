@@ -2,6 +2,25 @@
   "$comment": "Bundled What's New entries shown after an update (toast + in-panel banner). Add ONE entry per release that ships user-visible features; bug-fix-only releases get no entry and stay silent. 'version' is the EARLIEST extension version allowed to show the entry (vsce publish patch may assign a higher number, that is fine). 'id' must be unique and must never change once shipped. Newest entries can go anywhere in the list; the extension sorts by version.",
   "announcements": [
     {
+      "id": "2026-12-08-mythos-5-2-5-1",
+      "version": "0.1.252",
+      "date": "2026-12-08",
+      "title": "Claude Mythos 5.2 and 5.1",
+      "titleHe": "Claude Mythos 5.2 ו-5.1",
+      "highlights": [
+        "Pick Claude Mythos 5.2 or 5.1 at the top of the Model dropdown in the AI chip; both have a 1M-token context window.",
+        "Mythos runs only for organizations Anthropic has verified; without that access the Claude CLI reports the model as unavailable.",
+        "Cost tracking uses their rates: Mythos 5.2 costs the same as Fable 5.2, and Mythos 5.1 the same as Fable 5.1.",
+        "Speed > Fast in the AI chip also speeds up Mythos 5.2 replies, at a higher price."
+      ],
+      "highlightsHe": [
+        "בחרו את Claude Mythos 5.2 או 5.1 בראש תפריט המודל בצ'יפ ה-AI; לשניהם חלון הקשר של מיליון טוקנים.",
+        "Mythos עובד רק בארגונים ש-Anthropic אישרה; בלי הרשאה כזו ה-CLI של Claude מדווח שהמודל לא זמין.",
+        "מעקב העלויות משתמש בתעריפים שלהם: Mythos 5.2 עולה כמו Fable 5.2, ו-Mythos 5.1 כמו Fable 5.1.",
+        "האפשרות Speed > Fast בצ'יפ ה-AI מאיצה גם את התשובות של Mythos 5.2, במחיר גבוה יותר."
+      ]
+    },
+    {
       "id": "2026-11-10-haiku-5-5",
       "version": "0.1.250",
       "date": "2026-11-10",

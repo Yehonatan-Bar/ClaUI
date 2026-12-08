@@ -1,5 +1,16 @@
 # ClaUi - Changelog
 
+## v0.1.253 - 2026-12-08
+
+**Feature: Claude Mythos 5.2 and Mythos 5.1 are selectable**
+
+- Added `claude-mythos-5-2` (Claude Mythos 5.2) and `claude-mythos-5-1` (Claude Mythos 5.1) to the Model dropdown (`CLAUDE_MODEL_OPTIONS`) and the `claudeMirror.model` enum, at the top of the list above `Mythos 5 (Blocked)`. Both are limited-availability models (only organizations Anthropic has verified can run them) with a 1M-token context window; for an account without access the CLI answers that the model is unavailable. `Mythos 5` stays marked Blocked
+- Prices: each Mythos model costs the same as the Fable model of the same version (Mythos 5.2: $8/$40, cache write $10, cache read $0.20; Mythos 5.1: $10/$50, $12.50, $0.25; Mythos 5: $10/$50, $12.50, $1.00). All three have their own rows in `LOCAL_PRICES` and `DEFAULT_PRICES`; before, Mythos usage had no row and was counted as unpriced
+- Fix: `getModelMaxContext()` reports a 1M-token window for all Mythos models (Mythos 5 was measured against 200K)
+- Fast mode texts name Mythos 5.2 (fast mode $16/$80, like Fable 5.2); the `claudeMirror.effortLevel` Default description names Mythos 5.2's default (High)
+- Verified on Claude Code CLI 2.1.322: both ids are recognized (1M window, list-price cost)
+- Tests: `npm run test:claude-models`
+
 ## v0.1.251 - 2026-11-10
 
 **Feature: Claude Haiku 5.5 is selectable**

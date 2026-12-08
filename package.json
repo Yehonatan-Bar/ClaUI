@@ -900,6 +900,8 @@
           "type": "string",
           "default": "",
           "enum": [
+            "claude-mythos-5-2",
+            "claude-mythos-5-1",
             "claude-mythos-5",
             "",
             "claude-fable-5-2",
@@ -918,6 +920,8 @@
             "claude-haiku-4-5-20251001"
           ],
           "enumDescriptions": [
+            "Claude Mythos 5.2 - limited availability (Anthropic-verified organizations only), priced like Fable 5.2, 1M-token context",
+            "Claude Mythos 5.1 - limited availability (Anthropic-verified organizations only), priced like Fable 5.1, 1M-token context",
             "Claude Mythos 5 (Blocked)",
             "Default (CLI default)",
             "Claude Fable 5.2 - most capable Claude model, 20% cheaper than Fable 5.1, 1M-token context (needs Claude Code CLI 2.1.321+)",
@@ -949,7 +953,7 @@
             "max"
           ],
           "enumDescriptions": [
-            "Default (model default - High on Fable 5.2 and Sonnet 5.5, Medium on Opus 5.5 and Haiku 5.5)",
+            "Default (model default - High on Fable 5.2, Mythos 5.2 and Sonnet 5.5, Medium on Opus 5.5 and Haiku 5.5)",
             "Low - efficient, minimal token usage",
             "Medium - balanced cost/quality",
             "High - default for Opus",
@@ -961,7 +965,7 @@
         "claudeMirror.fastMode": {
           "type": "boolean",
           "default": false,
-          "description": "Claude Fast mode: ~2.5x faster output on Fable 5.2, Opus 5.5, Opus 5 and Opus 4.8. Costs more and has no effect on other models. Applies when the next session starts."
+          "description": "Claude Fast mode: ~2.5x faster output on Fable 5.2, Mythos 5.2, Opus 5.5, Opus 5 and Opus 4.8. Costs more and has no effect on other models. Applies when the next session starts."
         },
         "claudeMirror.permissionMode": {
           "type": "string",
