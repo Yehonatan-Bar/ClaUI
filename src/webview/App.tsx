@@ -41,7 +41,12 @@ import { ImageLightbox } from './components/ImageLightbox';
 import { ChatSearchBar } from './components/ChatView/ChatSearchBar';
 import { SmartSearchView } from './components/SmartSearch/SmartSearchView';
 import { MPSessionView } from './components/MultiParticipant';
-import { buildTabNavTree, type TabNavGroupNode } from './tabNav';
+import {
+  aggregateTabAttention,
+  buildTabNavTree,
+  TAB_ATTENTION_LABELS,
+  type TabNavGroupNode,
+} from './tabNav';
 import type { WebviewTabSummary } from '../extension/types/webview-messages';
 
 const SESSION_SUMMARY_IDLE_MS = 60 * 60 * 1000;
@@ -144,6 +149,11 @@ const VerticalTabRail: React.FC = () => {
     const isSleeping = tab.sleepState === 'light' || tab.sleepState === 'deep';
     const providerLabel =
       tab.provider === 'codex' ? 'Codex' : tab.provider === 'remote' ? 'Happy' : 'Claude';
+    const attention = tab.attention ?? null;
+    const attentionLabel = attention ? TAB_ATTENTION_LABELS[attention] : null;
+    const baseTitle = isSleeping
+      ? `${providerLabel}: ${tab.displayName} (sleeping - click to wake)`
+      : `${providerLabel}: ${tab.displayName}`;
     return (
       <button
         key={tab.id}
@@ -172,14 +182,17 @@ const VerticalTabRail: React.FC = () => {
           }
         }}
         style={{ '--tab-color': tab.slotColor, '--depth': Math.min(depth, 3) } as React.CSSProperties}
-        title={
-          isSleeping
-            ? `${providerLabel}: ${tab.displayName} (sleeping - click to wake)`
-            : `${providerLabel}: ${tab.displayName}`
-        }
+        title={attentionLabel ? `${baseTitle} - ${attentionLabel}` : baseTitle}
         aria-current={isActive ? 'page' : undefined}
       >
         <span className="vertical-tab-title">
+          {attention && (
+            <span
+              className={`vertical-tab-attention-dot ${attention}`}
+              role="img"
+              aria-label={attentionLabel ?? undefined}
+            />
+          )}
           {isSleeping && (
             <span className="vertical-tab-sleep-glyph" aria-hidden="true">
               zZ
@@ -232,6 +245,8 @@ const VerticalTabRail: React.FC = () => {
     const count = node.subtreeTabs.length;
     const containsActive = !!activeTabId && node.subtreeTabs.some((t) => t.id === activeTabId);
     const containsBusy = node.subtreeTabs.some((t) => t.isBusy);
+    // A collapsed folder hides its rows, so it carries their unread dot instead.
+    const groupAttention = isCollapsed ? aggregateTabAttention(node.subtreeTabs) : null;
     const appendIndex = node.tabs.filter((t) => t.id !== draggedId).length;
     return (
       <React.Fragment key={`group-${node.group.id}`}>
@@ -239,7 +254,9 @@ const VerticalTabRail: React.FC = () => {
           className={`vertical-tab-group-header ${isCollapsed ? 'collapsed' : ''} ${containsActive ? 'contains-active' : ''} ${containsBusy && isCollapsed ? 'contains-busy' : ''}`}
           style={{ '--group-color': node.group.color, '--depth': Math.min(node.depth, 3) } as React.CSSProperties}
           aria-expanded={!isCollapsed}
-          title={`${node.group.label} (${count} tab${count === 1 ? '' : 's'})`}
+          title={`${node.group.label} (${count} tab${count === 1 ? '' : 's'})${
+            groupAttention ? ` - ${TAB_ATTENTION_LABELS[groupAttention]}` : ''
+          }`}
           onClick={() =>
             postToExtension({
               type: 'setGroupCollapsed',
@@ -261,7 +278,16 @@ const VerticalTabRail: React.FC = () => {
             {isCollapsed ? '▸' : '▾'}
           </span>
           <span className="vertical-tab-group-swatch" aria-hidden="true" />
-          <span className="vertical-tab-group-label">{node.group.label}</span>
+          <span className="vertical-tab-group-label">
+            {groupAttention && (
+              <span
+                className={`vertical-tab-attention-dot ${groupAttention}`}
+                role="img"
+                aria-label={TAB_ATTENTION_LABELS[groupAttention]}
+              />
+            )}
+            {node.group.label}
+          </span>
           {count === 0 ? (
             <span
               className="vertical-tab-group-close"

@@ -26,9 +26,11 @@ import type {
   ExtensionToWebviewMessage,
   SerializedChatMessage,
   SessionSummary,
+  TabAttentionKind,
   WebviewImageData,
   WebviewToExtensionMessage,
 } from '../types/webview-messages';
+import { writeTabIconFile } from './tabIcon';
 import type { CodexExecJsonEvent, CodexItemCompletedEvent } from '../types/codex-exec-json';
 import { isCodexTracingLogLine, takeCompleteStderrLines } from '../process/codexErrorText';
 import type { HandoffProvider, HandoffSourceSnapshot } from './handoff/HandoffTypes';
@@ -53,6 +55,10 @@ export class CodexSessionTab implements WebviewBridge, CodexSessionController {
   private webviewPostDeliveryQueue: Promise<void> = Promise.resolve();
   private disposed = false;
   private baseTitle = '';
+  /** Color drawn on the native tab icon (kept so the unread dot can be redrawn on it). */
+  private lastIconColor = '';
+  /** Unread dot drawn on the native tab icon (set by TabManager). */
+  private attentionBadge: TabAttentionKind | null = null;
   private isBusy = false;
   private thinkingAnimTimer: ReturnType<typeof setInterval> | null = null;
   private thinkingFrame = 0;
@@ -1545,6 +1551,11 @@ export class CodexSessionTab implements WebviewBridge, CodexSessionController {
         this.callbacks.onFocused(this.id);
         this.postFocusInput('view-state active');
       }
+      // Visible without focus (e.g. revealed in an inactive split group) also
+      // counts as seen for the unread dot.
+      if (e.webviewPanel.visible) {
+        this.callbacks.onVisible?.(this.id);
+      }
     });
 
     // When VS Code window regains OS focus, schedule a delayed focusInput without
@@ -2417,13 +2428,30 @@ export class CodexSessionTab implements WebviewBridge, CodexSessionController {
     this.setTabIcon(color);
   }
 
+  /** Show (or clear, with null) the unread dot on the native tab icon. Called by TabManager. */
+  setAttentionBadge(attention: TabAttentionKind | null): void {
+    if (this.attentionBadge === attention) {
+      return;
+    }
+    this.attentionBadge = attention;
+    if (!this.disposed) {
+      this.renderTabIcon();
+    }
+  }
+
   private setTabIcon(color: string): void {
+    this.lastIconColor = color;
+    this.renderTabIcon();
+  }
+
+  /** Draw the native tab icon for the current color and unread dot. */
+  private renderTabIcon(): void {
     try {
-      const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="${color}"/></svg>`;
-      const storageDir = this.context.globalStorageUri.fsPath;
-      fs.mkdirSync(storageDir, { recursive: true });
-      const iconPath = path.join(storageDir, `codex-tab-icon-${this.tabNumber}.svg`);
-      fs.writeFileSync(iconPath, svgContent, 'utf-8');
+      const iconPath = writeTabIconFile(this.context.globalStorageUri.fsPath, `codex-tab-icon-${this.tabNumber}`, {
+        color: this.lastIconColor || '#888888',
+        sleeping: false,
+        attention: this.attentionBadge,
+      });
       this.panel.iconPath = vscode.Uri.file(iconPath);
     } catch {
       // non-critical

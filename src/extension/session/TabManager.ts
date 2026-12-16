@@ -10,7 +10,7 @@ import { findWorkingCodexCliCandidates, pickPreferredCodexCliCandidate } from '.
 import type { SessionStore } from './SessionStore';
 import type { ProjectAnalyticsStore } from './ProjectAnalyticsStore';
 import type { PromptHistoryStore } from './PromptHistoryStore';
-import type { ExtensionToWebviewMessage, ProviderId } from '../types/webview-messages';
+import type { ExtensionToWebviewMessage, ProviderId, TabAttentionKind } from '../types/webview-messages';
 import type { AchievementService } from '../achievements/AchievementService';
 import type { SkillGenService } from '../skillgen/SkillGenService';
 import type { WhatsNewService } from '../whatsnew/WhatsNewService';
@@ -43,6 +43,8 @@ import type { TabGroupStore } from './TabGroupStore';
 import { planMoveTabInNavigation, planNormalizeAllOrders } from './tabOrdering';
 import { MultiParticipantSessionTab } from '../multiparticipant/MultiParticipantSessionTab';
 import { WorktreeController } from '../worktree/WorktreeController';
+import { TabAttentionTracker } from './TabAttentionTracker';
+import { remoteControlTap } from '../remote-control/RemoteControlTap';
 
 /** Distinct colors for tab header bars, cycling through the palette */
 const TAB_COLORS = [
@@ -79,6 +81,8 @@ export interface TabSummary {
   worktreePath: string | null;
   claudeAccountProfileId: string | null;
   claudeAccountProfileLabel: string | null;
+  /** Unread dot: 'question' = waits for the user's answer, 'done' = finished, not viewed yet. */
+  attention?: TabAttentionKind | null;
 }
 
 /** A worktree the active session could be moved into (for the move-session picker). */
@@ -127,6 +131,8 @@ export class TabManager {
 
   /** Bridges the git worktree service with the live tab list (built in the constructor). */
   private readonly worktreeController: WorktreeController;
+  /** Unread dots (finished turn / open question on a tab the user is not looking at). */
+  private readonly attentionTracker: TabAttentionTracker;
 
   private readonly snapshotStore: OpenTabsSnapshotStore;
   private readonly accountProfileStore: ClaudeAccountProfileStore;
@@ -215,6 +221,22 @@ export class TabManager {
       },
       this.log,
     );
+
+    // Unread dots: every tab reports its chat traffic through the tab tap; the
+    // tracker turns finished turns / open questions on unseen tabs into a dot
+    // on the native tab icon (horizontal) and on the rail row (vertical).
+    this.attentionTracker = new TabAttentionTracker({
+      isTabSeen: (tabId) => this.isTabSeen(tabId),
+      onAttentionChanged: (tabId, attention) => this.handleTabAttentionChanged(tabId, attention),
+    });
+    const removeAttentionObserver = remoteControlTap.addObserver((tabId, direction, message) => {
+      if (direction === 'out') {
+        this.attentionTracker.ingestOutbound(tabId, message);
+      } else {
+        this.attentionTracker.ingestInbound(tabId, message);
+      }
+    });
+    context.subscriptions.push({ dispose: removeAttentionObserver });
 
     if (this.tabGroupStore) {
       // Forward group changes (rename/recolor/move/delete) so the TreeView refreshes.
@@ -369,9 +391,31 @@ export class TabManager {
           tab instanceof SessionTab ? tab.getClaudeAccountProfileId() : null,
         claudeAccountProfileLabel:
           tab instanceof SessionTab ? tab.getClaudeAccountProfile()?.label ?? null : null,
+        attention: this.attentionTracker.get(tab.id),
       });
     }
     return out;
+  }
+
+  /** Can the user see this tab right now? Unknown tabs and tab kinds without a
+   *  visibility flag count as seen, so they never get an unread dot. */
+  private isTabSeen(tabId: string): boolean {
+    const tab = this.tabs.get(tabId);
+    if (!tab || tab.isDisposed) {
+      return true;
+    }
+    return (tab as { isVisible?: boolean }).isVisible !== false;
+  }
+
+  /** Apply a tab's unread-dot change: native tab icon + rail (via tabList). */
+  private handleTabAttentionChanged(tabId: string, attention: TabAttentionKind | null): void {
+    const tab = this.tabs.get(tabId);
+    if (!tab || tab.isDisposed) {
+      return;
+    }
+    (tab as { setAttentionBadge?: (value: TabAttentionKind | null) => void }).setAttentionBadge?.(attention);
+    this.log(`[TabAttention] Tab ${tab.tabNumber} unread=${attention ?? 'none'}`);
+    this.broadcastTabsState();
   }
 
   getOpenTabSessionIds(): string[] {
@@ -810,6 +854,7 @@ export class TabManager {
       {
         onClosed: (tabId) => this.handleTabClosed(tabId),
         onFocused: (tabId) => this.handleTabFocused(tabId),
+        onVisible: (tabId) => this.attentionTracker.markSeen(tabId),
         onSessionIdAssigned: (tabId, sessionId) => this.handleSessionIdAssigned(tabId, sessionId),
         onNameChanged: (tabId, name) => this.handleNameChanged(tabId, name),
         onSummaryGenerated: (sessionId) => this.notifySummaryChanged(sessionId),
@@ -893,6 +938,7 @@ export class TabManager {
       {
         onClosed: (tabId) => this.handleTabClosed(tabId),
         onFocused: (tabId) => this.handleTabFocused(tabId),
+        onVisible: (tabId) => this.attentionTracker.markSeen(tabId),
         onSessionIdAssigned: (tabId, sessionId) => this.handleSessionIdAssigned(tabId, sessionId),
         onNameChanged: (tabId, name) => this.handleNameChanged(tabId, name),
         onSummaryGenerated: (sessionId) => this.notifySummaryChanged(sessionId),
@@ -1815,6 +1861,7 @@ export class TabManager {
     this.tabs.delete(tabId);
     this.whatsNewService?.unregisterTab(tabId);
     this.tabSlotColors.delete(tabId);
+    this.attentionTracker.remove(tabId);
     // During shutdown, the final snapshot has already been captured. Skip
     // mutation so disposal-order callbacks do not wipe the saved state.
     if (!this.isShuttingDown) {
@@ -1839,6 +1886,8 @@ export class TabManager {
 
   private handleTabFocused(tabId: string): void {
     this.activeTabId = tabId;
+    // The user opened the tab: whatever it finished or asked is now seen.
+    this.attentionTracker.markSeen(tabId);
     const entry = this.snapshotEntries.get(tabId);
     if (entry) {
       entry.lastFocusedAt = new Date().toISOString();

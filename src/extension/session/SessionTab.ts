@@ -45,9 +45,11 @@ import type {
   WebviewToExtensionMessage,
   SerializedChatMessage,
   SessionSummary,
+  TabAttentionKind,
   TurnRecord,
 } from '../types/webview-messages';
 import type { HandoffProvider, HandoffSourceSnapshot } from './handoff/HandoffTypes';
+import { writeTabIconFile } from './tabIcon';
 import { BackgroundSession } from './BackgroundSession';
 import { MergeAssistantSession, type MergeAssistantStartOptions } from './MergeAssistantSession';
 import { remoteControlTap } from '../remote-control/RemoteControlTap';
@@ -69,6 +71,8 @@ import {
 export interface SessionTabCallbacks {
   onClosed: (tabId: string) => void;
   onFocused: (tabId: string) => void;
+  /** Fired whenever the panel is visible after a view-state change (focused or not). */
+  onVisible?: (tabId: string) => void;
   /** Fired once when the CLI reports its persistent session/thread id. */
   onSessionIdAssigned?: (tabId: string, sessionId: string) => void;
   /** Fired whenever the tab's display name changes (auto-named, restored, or user-renamed). */
@@ -200,6 +204,10 @@ export class SessionTab implements WebviewBridge {
   private deepWakeInFlight = false;
   /** Last color drawn on the native tab icon (restored when waking from sleep). */
   private lastIconColor = '';
+  /** True while the native tab icon shows the hollow "sleeping" circle. */
+  private sleepingIconShown = false;
+  /** Unread dot drawn on the native tab icon (set by TabManager). */
+  private attentionBadge: TabAttentionKind | null = null;
   /** Streaming message id observed since the most recent message_start (cleared on result). */
   private currentStreamingMessageId: string | null = null;
   /** True between message_start and result; informs whether a crash interrupted streaming. */
@@ -1251,23 +1259,10 @@ export class SessionTab implements WebviewBridge {
     }
   }
 
-  /** Hollow, faded circle icon signalling a sleeping tab. Written to a distinct
-   *  file name so VS Code does not serve the cached full-color icon. */
+  /** Hollow, faded circle icon signalling a sleeping tab (keeps any unread dot). */
   private setSleepingIcon(): void {
-    try {
-      const color = this.lastIconColor || '#888888';
-      const svgContent =
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">` +
-        `<circle cx="8" cy="8" r="6.5" fill="${color}" fill-opacity="0.18" ` +
-        `stroke="${color}" stroke-opacity="0.55"/></svg>`;
-      const storageDir = this.context.globalStorageUri.fsPath;
-      fs.mkdirSync(storageDir, { recursive: true });
-      const iconPath = path.join(storageDir, `tab-icon-${this.tabNumber}-sleeping.svg`);
-      fs.writeFileSync(iconPath, svgContent, 'utf-8');
-      this.panel.iconPath = vscode.Uri.file(iconPath);
-    } catch {
-      // Non-critical - tab just keeps its normal icon
-    }
+    this.sleepingIconShown = true;
+    this.renderTabIcon();
   }
 
   // ====== Silent crash resume API ======
@@ -2736,15 +2731,32 @@ export class SessionTab implements WebviewBridge {
   /** Generate a colored SVG circle and set it as the panel's tab icon */
   private setTabIcon(color: string): void {
     this.lastIconColor = color;
+    this.sleepingIconShown = false;
+    this.renderTabIcon();
+  }
+
+  /** Show (or clear, with null) the unread dot on the native tab icon. Called by TabManager. */
+  setAttentionBadge(attention: TabAttentionKind | null): void {
+    if (this.attentionBadge === attention) {
+      return;
+    }
+    this.attentionBadge = attention;
+    if (!this.disposed) {
+      this.renderTabIcon();
+    }
+  }
+
+  /** Draw the native tab icon for the current color, sleep state and unread dot. */
+  private renderTabIcon(): void {
     try {
-      const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="${color}"/></svg>`;
-      const storageDir = this.context.globalStorageUri.fsPath;
-      fs.mkdirSync(storageDir, { recursive: true });
-      const iconPath = path.join(storageDir, `tab-icon-${this.tabNumber}.svg`);
-      fs.writeFileSync(iconPath, svgContent, 'utf-8');
+      const iconPath = writeTabIconFile(this.context.globalStorageUri.fsPath, `tab-icon-${this.tabNumber}`, {
+        color: this.lastIconColor || '#888888',
+        sleeping: this.sleepingIconShown,
+        attention: this.attentionBadge,
+      });
       this.panel.iconPath = vscode.Uri.file(iconPath);
     } catch {
-      // Non-critical - tab just won't have a colored icon
+      // Non-critical - tab just keeps its previous icon
     }
   }
 
@@ -2877,6 +2889,11 @@ export class SessionTab implements WebviewBridge {
         }
         this.callbacks.onFocused(this.id);
         this.postFocusInput('view-state active');
+      }
+      // Visible without focus (e.g. revealed in an inactive split group) also
+      // counts as seen for the unread dot.
+      if (e.webviewPanel.visible) {
+        this.callbacks.onVisible?.(this.id);
       }
     });
 

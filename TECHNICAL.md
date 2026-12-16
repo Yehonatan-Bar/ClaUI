@@ -105,6 +105,8 @@ claude-code-mirror/
 |   |   |   +-- CompactSessionService.ts  #   "Compact Session": summarize a session into a continuation prompt (AI + heuristic fallback)
 |   |   |   +-- TabGroupStore.ts          #   Memento-backed CRUD for tab folders/sub-folders + collapse state (workspaceState)
 |   |   |   +-- tabOrdering.ts            #   Pure sibling-order planner for grouped rail moves (unit-tested)
+|   |   |   +-- TabAttentionTracker.ts    #   Pure per-tab unread-dot state (finished turn = blue, waiting for an answer = red; unit-tested)
+|   |   |   +-- tabIcon.ts                #   Native tab icon SVG (tab color, sleeping, unread-dot badge) + per-variant icon files
 |   |   |   +-- OpenTabsSnapshot.ts       #   Persists list of open tabs per-workspace for restore-on-startup (groupId/orderInGroup/lastFocusedAt/lastActivityAt/tabOrder/hibernated)
 |   |   |   +-- hibernation/
 |   |   |   |   +-- HibernationPlanner.ts #   Pure eligibility planner for light/deep tab hibernation (unit-tested)
@@ -147,7 +149,7 @@ claude-code-mirror/
 |   |   +-- remote-control/              #   Remote Control (MCP): external scripts / MCP clients drive ClaUi
 |   |   |   +-- RemoteControlService.ts  #   Lifecycle, settings, instance record, runtime install, setup quick pick, status bar
 |   |   |   +-- RemoteControlToolHandlers.ts # Every tool's implementation (validation + access check, hybrid host API / UI dispatch)
-|   |   |   +-- RemoteControlTap.ts      #   Process-wide in/out observation point called by every tab class
+|   |   |   +-- RemoteControlTap.ts      #   Process-wide in/out observation point called by every tab class (Remote Control listener + always-on observers)
 |   |   |   +-- uiActionCatalog.generated.json # Generated list of all UI actions/events (scripts/generate-remote-control-catalog.js)
 |   |   |   +-- core/                    #   Pure modules (no vscode): HTTP server, EventLog, TabStateTracker, TurnWaiter, accessPolicy, argValidator, payload/content helpers
 |   |   +-- auth/
@@ -324,7 +326,7 @@ claude-code-mirror/
 |   +-- webview/                          # React webview code (browser context)
 |       +-- index.tsx                     #   React entry point
 |       +-- App.tsx                       #   Main app with welcome/chat/status (StatusBar extracted to components/StatusBar/)
-|       +-- tabNav.ts                     #   Pure grouped-rail tree builder (dedup/orphan/cycle-hardened, unit-tested)
+|       +-- tabNav.ts                     #   Pure grouped-rail tree builder (dedup/orphan/cycle-hardened, unit-tested) + unread-dot labels/roll-up
 |       +-- assets/                       #   Small images inlined as data: URIs (webpack asset/inline for *.png)
 |       |   +-- lime-icon.png             #   Remote Control button icon (transparent 64px, from images/Lime.jpeg)
 |       |   +-- assets.d.ts               #   `declare module '*.png'` (default export = data URI)
@@ -609,6 +611,9 @@ claude-code-mirror/
 
 **Tab Layout (Horizontal / Vertical)** - Setting `claudeMirror.tabs.layout` controls how ClaUi session tabs are navigated. Horizontal (default) keeps VS Code's native editor tab strip. Vertical collapses editor splits into one full-height group, hides VS Code's native tabs (`workbench.editor.showTabs` -> `'none'`), and renders a resizable in-webview vertical tab rail (drag right edge to resize, double-click to reset; the chosen width persists in globalState and is shared across all tabs, surviving reloads and layout toggles). The rail groups tabs under collapsible folder headers (full nesting, capped visual indent), shows even with a single tab when folders exist, and offers a "+ Folder" button; tab drops post `moveTabInNavigation` with an explicit target folder + index. The rail is rendered at the `App` level so it appears on all tab kinds (chat, search, multiparticipant). Files open as regular tabs in the same editor group (no side split); the native strip returns temporarily while a document tab is active and re-hides when a ClaUi panel regains focus. Three entry points: bottom-toolbar **View -> Tab layout** segmented control (`StatusBar.tsx`), Sessions title-bar gear (`claudeMirror.tabs.openLayoutMenu` QuickPick), and the Settings UI. `TabManager` registers an `onDidChangeConfiguration` listener that auto-calls `applyTabLayout()` so all three entry points apply the same behavior.
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/TAB_LAYOUT.md`
+
+**Tab Unread Dot** - A small dot next to a session's name when it needs a look the user has not given yet: **red** = waiting for the user's answer (AskUserQuestion / plan / permission approval, or a final reply ending with `?`), **blue** = finished a turn the user has not opened. Horizontal layout draws it as a badge on the native tab icon; vertical layout shows it before the name in the rail (and on collapsed folder headers). `TabAttentionTracker` watches every tab's traffic through `RemoteControlTap` observers; opening or acting in the tab clears it.
+> Detail: `Kingdom_of_Claudes_Beloved_MDs/TAB_UNREAD_INDICATOR.md`
 
 **End-of-Session Summary** - On every session-end (completed, crashed, or stopped), `SessionTab.maybeRunSummarizer()` fires `SessionSummarizer` to generate a 1-3 sentence recap via Haiku (`claude -p --model <analysisModel>`, 35s timeout) with a Codex `exec --json -c model_reasoning_effort=low` fallback (45s). The summary, generated-at timestamp, and source are persisted on `SessionMetadata` and shown on hover in the Sessions TreeView (Markdown tooltip with relative time). Skipped when fewer than 2 user messages. Toggle: `claudeMirror.sessionEndSummary` (default true). Independent of `claudeMirror.activitySummary`.
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/SESSION_SUMMARY.md`

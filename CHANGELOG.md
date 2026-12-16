@@ -1,5 +1,14 @@
 # ClaUi - Changelog
 
+## v0.1.254 - 2026-12-16
+
+**Feature: unread dot on session tabs**
+
+- A dot next to a session's name marks a tab the user has not looked at: red = waiting for the user's answer (AskUserQuestion / plan / permission approval, or a final reply ending with a question mark), blue = finished a turn the user has not opened. It appears only on tabs that are not visible and clears when the tab is opened or the user acts in it
+- Horizontal layout: drawn as a badge (dot in a notch) on the native tab icon, also on the sleeping icon. Vertical layout: shown before the name in the rail, and on collapsed folder headers as a roll-up
+- New pure `TabAttentionTracker` fed by every tab's traffic through new always-on `RemoteControlTap` observers (`addObserver`); "finished" is `turnComplete`, so model switches, restarts and wake-ups never add a dot. Native tab icons are now drawn by the shared `tabIcon.ts` (one file per variant)
+- Tests: `npm run test:tabs` (`tests/tabs/tabAttention.test.ts`)
+
 ## v0.1.253 - 2026-12-08
 
 **Feature: Claude Mythos 5.2 and Mythos 5.1 are selectable**

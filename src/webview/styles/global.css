@@ -155,6 +155,29 @@ html, body, #root {
   font-weight: 600;
 }
 
+/* Unread dot before the tab name (and on collapsed folder headers):
+   red = the session waits for the user's answer, blue = it finished and the
+   user has not opened it yet. Colors match TAB_ATTENTION_COLORS (tabIcon.ts),
+   which draws the same dot on the native tab icon in horizontal layout. */
+.vertical-tab-attention-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: middle;
+  position: relative;
+  top: -1px;
+  font-style: normal;
+}
+.vertical-tab-attention-dot.question {
+  background: #f14c4c;
+  box-shadow: 0 0 0 2px rgba(241, 76, 76, 0.28);
+}
+.vertical-tab-attention-dot.done {
+  background: #3794ff;
+}
+
 .vertical-tab-provider {
   color: var(--vscode-descriptionForeground);
   font-size: 10px;

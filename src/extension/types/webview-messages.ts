@@ -2299,7 +2299,16 @@ export interface WebviewTabSummary {
   sleepState?: 'awake' | 'light' | 'deep';
   claudeAccountProfileId?: string | null;
   claudeAccountProfileLabel?: string | null;
+  /** Unread indicator (dot next to the tab name). Absent/null = nothing unread. */
+  attention?: TabAttentionKind | null;
 }
+
+/**
+ * Why a tab carries an unread dot: 'question' = the session waits for the
+ * user's answer (red), 'done' = it finished a turn the user has not viewed
+ * yet (blue). Computed by TabAttentionTracker.
+ */
+export type TabAttentionKind = 'question' | 'done';
 
 /** Serializable folder record for the grouped vertical rail (mirrors TabGroup). */
 export interface WebviewTabGroup {

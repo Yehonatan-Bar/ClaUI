@@ -137,7 +137,7 @@ Two ways in, same tools:
 | `src/remote-control-shared/runtimeInstaller.ts` | Installs versioned bundles + stable launchers + Python client (never downgrades `current.json`, keeps one previous version). Resolves the node command, generates per-client configs (`clientConfigs()`), and writes `connection.json` / `CONNECT.md` |
 | `src/remote-control-shared/pythonClient.ts` | Source of `claui_client.py` (written by the installer) |
 | `src/remote-control-shared/httpClient.ts` | Minimal JSON HTTP client (runtime, CLI, tests) |
-| `src/extension/remote-control/RemoteControlTap.ts` | Process-wide in/out observation point used by the tab classes |
+| `src/extension/remote-control/RemoteControlTap.ts` | Process-wide in/out observation point used by the tab classes. One Remote Control listener (`setListener`) plus always-on observers (`addObserver`, used by the tab unread dot, see `TAB_UNREAD_INDICATOR.md`) |
 | `src/extension/remote-control/RemoteControlService.ts` | Modes (incl. legacy `enabled` migration), window record + heartbeat, start-request watcher, server start/stop, runtime install at activation, VS Code MCP provider, status bar item, setup quick pick, commands |
 | `src/extension/remote-control/RemoteControlToolHandlers.ts` | Implementation of every `instance` tool; central validation + read-only check |
 | `src/extension/remote-control/uiActionCatalog.generated.json` | Generated list of all 227 UI actions and 197 UI events with fields (from `webview-messages.ts`) |

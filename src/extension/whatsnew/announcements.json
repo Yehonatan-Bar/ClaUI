@@ -2,6 +2,25 @@
   "$comment": "Bundled What's New entries shown after an update (toast + in-panel banner). Add ONE entry per release that ships user-visible features; bug-fix-only releases get no entry and stay silent. 'version' is the EARLIEST extension version allowed to show the entry (vsce publish patch may assign a higher number, that is fine). 'id' must be unique and must never change once shipped. Newest entries can go anywhere in the list; the extension sorts by version.",
   "announcements": [
     {
+      "id": "2026-12-16-tab-unread-dot",
+      "version": "0.1.253",
+      "date": "2026-12-16",
+      "title": "Unread dot on session tabs",
+      "titleHe": "נקודת \"לא נקרא\" בלשוניות",
+      "highlights": [
+        "A small dot next to a session's name shows it needs you: red means it is waiting for your answer, blue means it finished and you have not opened it yet.",
+        "Works in both tab layouts: on the tab icon in the horizontal strip, and before the name in the vertical tab rail.",
+        "In the vertical rail, a collapsed folder shows the dot of the sessions inside it.",
+        "The dot disappears as soon as you open the session."
+      ],
+      "highlightsHe": [
+        "נקודה קטנה ליד שם הסשן מראה שהוא מחכה לכם: אדומה כשהוא מחכה לתשובה שלכם, כחולה כשהוא סיים ועוד לא פתחתם אותו.",
+        "עובד בשתי תצוגות הלשוניות: על אייקון הלשונית בפס האופקי, ולפני השם בפס הלשוניות האנכי.",
+        "בפס האנכי, תיקייה מקופלת מציגה את הנקודה של הסשנים שבתוכה.",
+        "הנקודה נעלמת ברגע שפותחים את הסשן."
+      ]
+    },
+    {
       "id": "2026-12-08-mythos-5-2-5-1",
       "version": "0.1.252",
       "date": "2026-12-08",

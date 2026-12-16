@@ -1,12 +1,15 @@
 /**
- * Process-wide observation point for chat-tab traffic, used by ClaUi Remote
- * Control. Every tab class reports:
+ * Process-wide observation point for chat-tab traffic. Every tab class reports:
  *  - outbound: each extension -> webview message (what the chat UI renders),
  *  - inbound:  each webview -> extension action (user clicks/typing, or a
  *              remote dispatch re-entering the same handler).
  *
- * A no-op until RemoteControlService installs a listener, so tabs pay only a
- * null check when remote control is off. No vscode import.
+ * Two kinds of consumers:
+ *  - the single Remote Control listener (`setListener`), installed only while
+ *    remote control runs,
+ *  - always-on observers (`addObserver`), e.g. the tab unread-dot tracker.
+ *
+ * Tabs pay only a couple of null/size checks when nobody listens. No vscode import.
  */
 
 export type TapDirection = 'in' | 'out';
@@ -14,6 +17,7 @@ export type TapListener = (tabId: string, direction: TapDirection, message: unkn
 
 class RemoteControlTap {
   private listener: TapListener | null = null;
+  private readonly observers = new Set<TapListener>();
 
   setListener(listener: TapListener | null): void {
     this.listener = listener;
@@ -21,6 +25,14 @@ class RemoteControlTap {
 
   get active(): boolean {
     return this.listener !== null;
+  }
+
+  /** Register an always-on observer. Returns the function that removes it. */
+  addObserver(observer: TapListener): () => void {
+    this.observers.add(observer);
+    return () => {
+      this.observers.delete(observer);
+    };
   }
 
   outbound(tabId: string, message: unknown): void {
@@ -33,13 +45,22 @@ class RemoteControlTap {
 
   private emit(tabId: string, direction: TapDirection, message: unknown): void {
     const listener = this.listener;
-    if (!listener) {
+    if (listener) {
+      try {
+        listener(tabId, direction, message);
+      } catch {
+        // Observation must never break the chat UI.
+      }
+    }
+    if (this.observers.size === 0) {
       return;
     }
-    try {
-      listener(tabId, direction, message);
-    } catch {
-      // Observation must never break the chat UI.
+    for (const observer of this.observers) {
+      try {
+        observer(tabId, direction, message);
+      } catch {
+        // Observation must never break the chat UI.
+      }
     }
   }
 }

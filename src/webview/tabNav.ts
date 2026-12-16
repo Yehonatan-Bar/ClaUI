@@ -7,7 +7,31 @@
  * top level in deterministic order). Tabs pointing at unknown groups fall
  * back to the ungrouped bucket.
  */
-import type { WebviewTabGroup, WebviewTabSummary } from '../extension/types/webview-messages';
+import type {
+  TabAttentionKind,
+  WebviewTabGroup,
+  WebviewTabSummary,
+} from '../extension/types/webview-messages';
+
+/** Hover text for the unread dot (rail rows and collapsed folder headers). */
+export const TAB_ATTENTION_LABELS: Record<TabAttentionKind, string> = {
+  question: 'Waiting for your answer',
+  done: 'Finished - not viewed yet',
+};
+
+/** Roll-up of several tabs' unread dots: a question wins over a finished turn. */
+export function aggregateTabAttention(tabs: WebviewTabSummary[]): TabAttentionKind | null {
+  let result: TabAttentionKind | null = null;
+  for (const tab of tabs) {
+    if (tab.attention === 'question') {
+      return 'question';
+    }
+    if (tab.attention === 'done') {
+      result = 'done';
+    }
+  }
+  return result;
+}
 
 export interface TabNavGroupNode {
   group: WebviewTabGroup;
