@@ -4631,6 +4631,31 @@
    ]
   },
   {
+   "type": "promptBlocked",
+   "interface": "PromptBlockedMessage",
+   "fields": [
+    {
+     "name": "reason",
+     "type": "string",
+     "optional": false,
+     "doc": "Reason text supplied by the hook. Empty when the hook gave none."
+    },
+    {
+     "name": "approvalUrl",
+     "type": "string",
+     "optional": true,
+     "doc": "Link the hook offers for appealing the block."
+    },
+    {
+     "name": "promptText",
+     "type": "string",
+     "optional": true,
+     "doc": "The refused prompt as the CLI received it; used to find its chat bubble."
+    }
+   ],
+   "doc": "The CLI reported that a `UserPromptSubmit` hook blocked the prompt that was just submitted, so nothing was sent to the model. The webview marks the matching user bubble as blocked (or adds one when the prompt was never displayed) and shows the reason."
+  },
+  {
    "type": "promptEnhancerSettings",
    "interface": "PromptEnhancerSettingsMessage",
    "fields": [

@@ -2091,6 +2091,7 @@
     "test:file-drop": "node --import tsx --test tests/unit/droppedFiles.test.ts",
     "test:claude-remote": "node --import tsx --test tests/unit/claudeRemoteLogic.test.ts tests/unit/tabRemoteControl.test.ts",
     "test:truncator": "node --import tsx --test tests/unit/SessionTruncator.test.ts tests/unit/CodexSessionTruncator.test.ts",
+    "test:prompt-block": "node --import tsx --test tests/unit/promptBlock.test.ts tests/unit/promptBlockChat.test.ts tests/unit/ConversationReader.test.ts",
     "verify:installed": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-installed.ps1",
     "deploy:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-local.ps1",
     "git:push": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/git-push.ps1",

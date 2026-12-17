@@ -4,7 +4,7 @@ A small dot next to a session's name tells the user that a tab needs a look they
 
 | Dot | Meaning |
 |-----|---------|
-| Red (`#F14C4C`) | The session waits for the user's answer: an open AskUserQuestion, plan (ExitPlanMode) or permission approval, or a turn whose final reply ends with a question mark. |
+| Red (`#F14C4C`) | The session waits for the user: an open AskUserQuestion, plan (ExitPlanMode) or permission approval, a turn whose final reply ends with a question mark, or a prompt that a hook blocked (no reply will come). |
 | Blue (`#3794FF`) | The session finished a turn and the user has not opened the tab since. |
 
 The dot appears only on tabs the user cannot see (panel not visible). Opening the tab, the tab becoming visible (also in an inactive split group), or acting in it (sending, answering, stopping, clearing) removes it. There is no setting; the dot is always on.
@@ -38,6 +38,7 @@ TabManager.handleTabAttentionChanged
 | out `planApprovalRequired` | Marks an open approval; an unseen tab turns red at once. |
 | out `planApprovalDismissed` | Closes the approval; a red dot is dropped (the turn's end decides again). |
 | out `turnComplete` | Seen tab: no dot. Unseen tab: red if an approval is open or the remembered text ends with `?` (also `？`, `؟`; trailing Markdown, quotes and brackets ignored; a reply ending in a code fence does not count), otherwise blue. |
+| out `promptBlocked` | A `UserPromptSubmit` hook refused the prompt (see `BLOCKED_PROMPT_NOTICE.md`): forgets the remembered text; an unseen tab turns red at once. No `turnComplete` follows. |
 | out `conversationReset` | Clears everything. |
 | out `sessionEnded` | Closes the open approval; an unseen dot stays. |
 | in `planApprovalResponse`, `sendMessage`, `sendMessageWithImages`, `cancelRequest`, `stopSession`, `clearSession`, `startSession`, `resumeSession`, `forkSession` | Closes the approval and clears the dot. |
@@ -59,7 +60,7 @@ TabManager.handleTabAttentionChanged
 
 ## Tests
 
-`npm run test:tabs` (`tests/tabs/tabAttention.test.ts`): tracker rules, the question-mark check, the folder roll-up, the icon SVG and the per-variant icon file names.
+`npm run test:tabs` (`tests/tabs/tabAttention.test.ts`): tracker rules (incl. a blocked prompt), the question-mark check, the folder roll-up, the icon SVG and the per-variant icon file names.
 
 ## Limits
 

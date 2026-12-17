@@ -112,6 +112,26 @@ test('non-action inbound messages do not clear the dot', () => {
   assert.equal(tracker.get('t1'), 'done');
 });
 
+test('a prompt a hook blocked marks an unseen tab question (red), since no turn follows', () => {
+  const { tracker, changes } = setup();
+  tracker.ingestOutbound('t1', { type: 'userMessage', content: [{ type: 'text', text: 'refused' }] });
+  tracker.ingestOutbound('t1', { type: 'promptBlocked', reason: 'Blocked by policy' });
+  tracker.ingestOutbound('t1', { type: 'processBusy', busy: false });
+  assert.equal(tracker.get('t1'), 'question');
+  assert.deepEqual(changes, [['t1', 'question']]);
+
+  // Sending another prompt is the user acting in the tab: the dot goes away.
+  tracker.ingestInbound('t1', { type: 'sendMessage', text: 'rephrased' });
+  assert.equal(tracker.get('t1'), null);
+});
+
+test('a prompt a hook blocked on the visible tab adds no dot', () => {
+  const { tracker, changes } = setup(['t1']);
+  tracker.ingestOutbound('t1', { type: 'promptBlocked', reason: 'Blocked by policy' });
+  assert.equal(tracker.get('t1'), null);
+  assert.deepEqual(changes, []);
+});
+
 test('busy toggles without a finished turn (model switch, restart, wake) add no dot', () => {
   const { tracker, changes } = setup();
   tracker.ingestOutbound('t1', { type: 'processBusy', busy: true });

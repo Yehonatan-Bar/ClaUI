@@ -140,14 +140,15 @@ Two ways in, same tools:
 | `src/extension/remote-control/RemoteControlTap.ts` | Process-wide in/out observation point used by the tab classes. One Remote Control listener (`setListener`) plus always-on observers (`addObserver`, used by the tab unread dot, see `TAB_UNREAD_INDICATOR.md`) |
 | `src/extension/remote-control/RemoteControlService.ts` | Modes (incl. legacy `enabled` migration), window record + heartbeat, start-request watcher, server start/stop, runtime install at activation, VS Code MCP provider, status bar item, setup quick pick, commands |
 | `src/extension/remote-control/RemoteControlToolHandlers.ts` | Implementation of every `instance` tool; central validation + read-only check |
-| `src/extension/remote-control/uiActionCatalog.generated.json` | Generated list of all 227 UI actions and 197 UI events with fields (from `webview-messages.ts`) |
+| `src/extension/remote-control/uiActionCatalog.generated.json` | Generated list of all 236 UI actions and 200 UI events with fields (from `webview-messages.ts`) |
 | `src/extension/remote-control/core/RemoteControlHttpServer.ts` | Localhost server: Host/Origin checks, auth-before-body, routes, SSE, limits |
 | `src/extension/remote-control/core/EventLog.ts` | Ring buffer (3000) + live subscribers + long-poll; live-only noisy types |
-| `src/extension/remote-control/core/TabStateTracker.ts` | Per-tab transcript (upsert by messageId, history replace, tool results), busy / model / cost / last turn / pending approval / usage-limit / scheduled state |
+| `src/extension/remote-control/core/TabStateTracker.ts` | Per-tab transcript (upsert by messageId, history replace, tool results, `blocked` flag on prompts a hook refused), busy / model / cost / last turn / pending approval / usage-limit / scheduled state |
 | `src/extension/remote-control/core/TurnWaiter.ts` | Turn-completion state machine |
 | `src/extension/remote-control/core/accessPolicy.ts` | Risk classes for UI actions, commands and setting writes; secret-key detection |
 | `src/extension/remote-control/core/argValidator.ts` | JSON-schema-subset validator with global size / depth caps |
 | `src/extension/remote-control/core/payloadCompactor.ts` | Size-bounds event payloads; elides base64; redacts credential keys |
+| `src/extension/remote-control/core/blockedPromptRedaction.ts` | Withholds the text of prompts a `UserPromptSubmit` hook refused: placeholder content for the transcript, `withholdBlockedPromptText()` for event payloads |
 | `src/extension/remote-control/core/contentFormat.ts` | Content blocks -> readable text (tools, results, thinking) |
 | `src/extension/remote-control/core/scheduleTime.ts` | `+15m` / ISO / epoch parsing for `schedule_message` |
 | `src/remote-control-runtime/mcpServer.ts` (+ `mcpServerMain.ts`) | stdio MCP server: concurrent requests, tool list (live catalog only from an already-serving window, never starts one), forwarding, progress heartbeats |
@@ -245,7 +246,7 @@ omitted = the active tab.
 | `queued_usage_limit` | Usage limit hit; ClaUi auto-sends after the reset | wait |
 | `cancelled` | A `cancelRequest` happened during the wait | - |
 | `session_ended` | CLI session ended / crashed | send again or `resume_session` |
-| `error` | Failed before the turn started (`error` filled) | check `get_tab.lastError` |
+| `error` | Failed before the turn started, or a `UserPromptSubmit` hook blocked the prompt (`error` filled; for a block it starts with `Prompt blocked by a UserPromptSubmit hook`) | check `get_tab.lastError`; a blocked prompt was not sent to the model, do not resend it unchanged |
 | `idle` | Nothing started (e.g. the text was consumed as an answer) | inspect `get_tab` |
 | `timeout` | Still running when the wait ended | `wait_for_idle` |
 
@@ -258,6 +259,9 @@ omitted = the active tab.
   `usageQueuedPromptState{queued:true}` -> `queued_usage_limit`; inbound
   `cancelRequest` -> `cancelled`.
 - `error` before the turn started -> `error` after 1.5 s unless busy begins.
+- `promptBlocked` (a hook refused the prompt) -> settle 300 ms -> `error` with
+  the first line of the hook's reason; the `processBusy:false` that follows
+  keeps the `error` status. See `BLOCKED_PROMPT_NOTICE.md`.
 - No start within the grace window (45 s for sends; 8 s for approvals, which in
   stream mode may finish without a new busy cycle) -> `idle` / `error`.
 
@@ -303,9 +307,10 @@ trusted.
 | Limits | 32 MB body, 64 concurrent requests, 16 SSE clients (each disconnected when more than 4 MB is waiting unread), 15 s header timeout, 30 s body-read timeout, images 10 MB each / 10 per message, argument string/array/depth caps |
 | Abandoned calls | A queued `send_message` / approval whose caller disconnected or timed out before its turn is NOT dispatched (`status: cancelled`, `sent: false`); waiters on an already-aborted request resolve immediately |
 | Access level | `accessLevel: readOnly` blocks every mutating tool (read-style UI queries such as `getProjectAnalytics` stay allowed) |
-| Sensitive actions | UI actions are an allowlist (`accessPolicy.ts`): each of the 227 types sits in exactly one of BLOCKED / QUERY / NORMAL / SENSITIVE (a test enforces it), and anything unclassified - e.g. a UI action added later - is sensitive. Sensitive through `dispatch_ui_action`, `execute_command` and `update_setting`: credentials / API keys / sign-in, git push / worktrees / merges, MCP server config, security policy (Secret Protection, SPA, WAG, accelerator hooks and their settings), Bridge Provider routing (`setCouncilSettings`, every `bridge.*` setting - providers can point at any URL and key file), checkpoint revert/redo, external-folder import, SkillGen, files / URLs / terminals / clipboard / file pickers, external sends (bug report, feedback), data deletion, multi-participant actions, and settings holding paths, URLs, scripts or tokens. Blocked unless `allowSensitiveActions` is on |
+| Sensitive actions | UI actions are an allowlist (`accessPolicy.ts`): each of the 236 types sits in exactly one of BLOCKED / QUERY / NORMAL / SENSITIVE (a test enforces it), and anything unclassified - e.g. a UI action added later - is sensitive. Sensitive through `dispatch_ui_action`, `execute_command` and `update_setting`: credentials / API keys / sign-in, git push / worktrees / merges, MCP server config, security policy (Secret Protection, SPA, WAG, accelerator hooks and their settings), Bridge Provider routing (`setCouncilSettings`, every `bridge.*` setting - providers can point at any URL and key file), checkpoint revert/redo, external-folder import, SkillGen, files / URLs / terminals / clipboard / file pickers, external sends (bug report, feedback), data deletion, multi-participant actions, and settings holding paths, URLs, scripts or tokens. Blocked unless `allowSensitiveActions` is on |
 | Never remote | `claudeMirror.remoteControl.*` settings and commands, non-ClaUi VS Code commands, commands missing from the manifest, webview lifecycle messages (`ready`, `diag`, telemetry) |
 | Secrets | `get_settings` redacts token / API-key style values; event payloads redact credential keys |
+| Blocked prompts | A prompt that a `UserPromptSubmit` hook refused (e.g. an organization security policy) is returned by `get_messages` as `blocked: true` with a placeholder instead of its text; `promptBlocked` events carry the reason but not the prompt, and blocked messages in history / fork payloads lose their text. Disk reads never include blocked prompts. The `sendMessage` / `userMessage` events recorded before the hook answered are not rewritten |
 | Logging | One line per request (`[RemoteControl][HTTP] #id METHOD path tool=name -> status (ms)`); prompt text and arguments are never logged |
 
 **Recursion note:** registering the server with Claude Code at user scope also

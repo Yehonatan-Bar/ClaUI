@@ -7,6 +7,7 @@ import type { SessionStore } from '../session/SessionStore';
 import type { TabGroupStore } from '../session/TabGroupStore';
 import { McpCliService } from '../mcp/McpCliService';
 import { remoteControlTap } from './RemoteControlTap';
+import { withholdBlockedPromptText } from './core/blockedPromptRedaction';
 import { EventLog } from './core/EventLog';
 import { TabStateTracker } from './core/TabStateTracker';
 import { RemoteControlHttpServer, type RemoteControlBackend } from './core/RemoteControlHttpServer';
@@ -520,12 +521,16 @@ export class RemoteControlService implements vscode.Disposable {
     }
     const msg = (message && typeof message === 'object' ? message : {}) as Record<string, unknown>;
     const type = typeof msg.type === 'string' ? msg.type : 'unknown';
-    const { type: _omit, ...data } = msg;
+    const { type: _omit, ...rawData } = msg;
+    // Remote callers are often other models: the text of a prompt that a
+    // UserPromptSubmit hook refused is never handed to them.
+    const data = withholdBlockedPromptText(type, rawData);
     this.eventLog.record({ tabId, direction, type, data });
     if (direction === 'out' && this.rawWaiters.size > 0) {
+      const messageForWaiters = data === rawData ? msg : { ...data, type };
       for (const waiter of [...this.rawWaiters]) {
         if (waiter.tabId === tabId && waiter.types.has(type)) {
-          waiter.resolve(msg);
+          waiter.resolve(messageForWaiters);
         }
       }
     }

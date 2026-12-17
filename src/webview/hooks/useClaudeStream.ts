@@ -854,6 +854,16 @@ export function useClaudeStream(): void {
           dropPendingCompact();
           break;
 
+        case 'promptBlocked':
+          // A UserPromptSubmit hook (e.g. an organization security policy)
+          // refused the prompt: show it as blocked instead of going idle silently.
+          useAppStore.getState().markPromptBlocked({
+            reason: msg.reason,
+            approvalUrl: msg.approvalUrl,
+            promptText: msg.promptText,
+          });
+          break;
+
         case 'conversationReset':
           // Plan approval "clear context": same chat reset as /clear; the fresh
           // session's sessionStarted and first message follow.
@@ -889,6 +899,7 @@ export function useClaudeStream(): void {
               thinkingEffort: m.thinkingEffort,
               source: m.source,
               synthetic: m.synthetic,
+              blocked: m.blocked,
             }));
             useAppStore.setState({
               messages: hydratedMessages,
@@ -913,6 +924,7 @@ export function useClaudeStream(): void {
               thinkingEffort: m.thinkingEffort,
               source: m.source,
               synthetic: m.synthetic,
+              blocked: m.blocked,
             }));
             useAppStore.setState({
               messages: hydratedMessages,

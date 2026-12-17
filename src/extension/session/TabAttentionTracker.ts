@@ -16,6 +16,8 @@ import type { TabAttentionKind } from '../types/webview-messages';
  *    that ends with a question mark), otherwise 'done' (blue).
  *  - An approval request (`planApprovalRequired`) on an unseen tab becomes
  *    'question' immediately, without waiting for the turn to end.
+ *  - A prompt a hook refused (`promptBlocked`) on an unseen tab becomes
+ *    'question' too: no turn follows, and the user has to act on it.
  *  - Viewing the tab (markSeen) or acting in it (sending, answering,
  *    stopping, clearing) removes the dot.
  *
@@ -149,6 +151,17 @@ export class TabAttentionTracker {
         const asksUser = rec.approvalPending || textEndsWithQuestion(rec.lastAssistantText);
         rec.lastAssistantText = '';
         this.set(tabId, rec, this.host.isTabSeen(tabId) ? null : asksUser ? 'question' : 'done');
+        break;
+      }
+      case 'promptBlocked': {
+        // A hook refused the prompt: nothing reached the model and no turn
+        // will complete. The user has to act (rephrase it or ask for
+        // approval), so an unseen tab turns red.
+        const rec = this.record(tabId);
+        rec.lastAssistantText = '';
+        if (!this.host.isTabSeen(tabId)) {
+          this.set(tabId, rec, 'question');
+        }
         break;
       }
       case 'conversationReset': {

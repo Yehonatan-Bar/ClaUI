@@ -13,6 +13,8 @@ import type { EventLog } from './EventLog';
  *  - usage-limit queueing                                       -> queued_usage_limit
  *  - sessionEnded                                               -> session_ended
  *  - error without the turn ever starting                       -> error
+ *  - promptBlocked (a UserPromptSubmit hook refused the prompt)  -> error
+ *    (`error` carries the first line of the hook's reason)
  *  - nothing started within startGraceMs and tab idle            -> idle
  *  - overall timeout                                            -> timeout
  */
@@ -64,6 +66,8 @@ export function armTurnWaiter(log: EventLog, opts: TurnWaitOptions): ArmedTurnWa
 
   let finished = false;
   let started = opts.initiallyBusy;
+  /** A hook refused the prompt during this wait; the outcome stays 'error'. */
+  let promptBlocked = false;
   let lastError: string | undefined;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
   let errorTimer: ReturnType<typeof setTimeout> | null = null;
@@ -123,9 +127,22 @@ export function armTurnWaiter(log: EventLog, opts: TurnWaitOptions): ArmedTurnWa
             errorTimer = null;
           }
         } else if (started) {
-          settleThen('completed', event.seq);
+          // The idle signal that follows a blocked prompt is not a completed turn.
+          settleThen(promptBlocked ? 'error' : 'completed', event.seq);
         }
         break;
+      case 'promptBlocked': {
+        // A UserPromptSubmit hook (e.g. an organization security policy)
+        // refused the prompt: nothing reached the model and no reply will come.
+        started = true;
+        promptBlocked = true;
+        const reasonFirstLine = typeof data.reason === 'string' ? data.reason.split('\n', 1)[0].trim() : '';
+        lastError = reasonFirstLine
+          ? `Prompt blocked by a UserPromptSubmit hook: ${reasonFirstLine}`
+          : 'Prompt blocked by a UserPromptSubmit hook';
+        settleThen('error', event.seq, 300);
+        break;
+      }
       case 'messageDeferred':
         started = true;
         break;

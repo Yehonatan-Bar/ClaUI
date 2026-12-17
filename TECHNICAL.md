@@ -80,6 +80,7 @@ claude-code-mirror/
 |   |   |   +-- spawnCli.ts              #   cross-spawn wrapper preserving exact Codex argv through Windows .cmd shims
 |   |   |   +-- ProcessMemorySampler.ts   #   Samples VS Code/extension-host/CLI process memory for the dashboard Memory tab
 |   |   |   +-- usageLimitParser.ts      #   Parses usage-limit + session-limit banner errors into reset timestamps
+|   |   |   +-- promptBlock.ts           #   Detects prompts refused by a UserPromptSubmit hook (live events + session-file entries)
 |   |   |   +-- StreamDemux.ts            #   Parses JSON lines, routes events
 |   |   |   +-- ControlProtocol.ts        #   Higher-level command API
 |   |   +-- webview/
@@ -151,7 +152,7 @@ claude-code-mirror/
 |   |   |   +-- RemoteControlToolHandlers.ts # Every tool's implementation (validation + access check, hybrid host API / UI dispatch)
 |   |   |   +-- RemoteControlTap.ts      #   Process-wide in/out observation point called by every tab class (Remote Control listener + always-on observers)
 |   |   |   +-- uiActionCatalog.generated.json # Generated list of all UI actions/events (scripts/generate-remote-control-catalog.js)
-|   |   |   +-- core/                    #   Pure modules (no vscode): HTTP server, EventLog, TabStateTracker, TurnWaiter, accessPolicy, argValidator, payload/content helpers
+|   |   |   +-- core/                    #   Pure modules (no vscode): HTTP server, EventLog, TabStateTracker, TurnWaiter, accessPolicy, argValidator, payload/content helpers, blockedPromptRedaction
 |   |   +-- auth/
 |   |   |   +-- AuthManager.ts           #   Claude CLI auth status/login/logout helpers
 |   |   +-- skillgen/
@@ -509,6 +510,7 @@ claude-code-mirror/
 |       |   +-- claudeModelDisplay.ts     #   Shared Claude model options + raw model ID -> friendly label mapping
 |       |   +-- modelContextLimits.ts     #   Context window heuristics for Claude/Codex/Gemini models
 |       |   +-- messageTimestamp.ts       #   formatMessageTimestamp() - chat message header time as `dd/mm Ddd HH:MM`
+|       |   +-- promptBlock.ts            #   Blocked-prompt chat helpers (target bubble, fork index, reason/link display)
 |       +-- data/
 |           +-- slashCommands.ts          #   Static slash-command catalog (grouped) + filter/parse/native-route helpers
 +-- sr-ptd-skill/                         # Bundled SR-PTD skill (installed to ~/.claude/skills/)
@@ -579,6 +581,7 @@ claude-code-mirror/
     +-- SESSION_VITALS.md                 #   Session health dashboard (timeline, weather, intensity borders)
     +-- SKILL_VISUAL_INDICATOR.md        #   Skill tool invocation visual indicators (badge, pill, category)
     +-- STREAM_JSON_PROTOCOL.md           #   CLI protocol reference (incl. control protocol)
+    +-- BLOCKED_PROMPT_NOTICE.md          #   Prompts refused by a UserPromptSubmit hook: blocked bubble, reason, appeal button, restore from history
     +-- CONTROL_PROTOCOL_PERMISSIONS.md   #   can_use_tool synchronous pause for AskUserQuestion/ExitPlanMode (full-access)
     +-- PROMPT_ENHANCER.md               #   AI prompt enhancement feature
     +-- USAGE_LIMIT_DEFERRED_SEND.md      #   Implemented usage-limit queue and deferred auto-send flow
@@ -704,6 +707,9 @@ Workstream Map parity: `CodexMessageHandler` receives the shared `WorkstreamMana
 **Stream-JSON Protocol** - Type definitions for the Claude CLI bidirectional JSON line protocol (stdin input, stdout output). The CLI sends two flavors of `type: "user"` envelopes: real input echoes (added as `role: 'user'` chat messages) and synthetic `isMeta: true` injections — skill bodies loaded by the `Skill` tool, sub-agent dispatch context, and system reminders. ClaUi routes the latter through `addInjectedAssistantContent` so they render as part of Claude's output flow and never appear as "YOU". User chat messages also carry a `source` field (`'input'` for input-box prompts, `'auto-prompt'` for ClaUi-injected prompts like team-idle) — only `'input'` messages are eligible for Fork / Revert / prompt-navigation actions. The protocol also carries the **control protocol** (`control_request`/`control_response`): an `initialize` handshake plus the `can_use_tool` permission round-trip used in full-access mode for `AskUserQuestion`/`ExitPlanMode`.
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/STREAM_JSON_PROTOCOL.md`
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/CONTROL_PROTOCOL_PERMISSIONS.md`
+
+**Blocked Prompt Notice** - When a `UserPromptSubmit` hook (typically an organization security policy) refuses a prompt, the bubble is marked "נחסמה" with the hook's reason and a "בקש אישור" button for the appeal link, live and again when the session is reopened (restored from the session file). The closing `num_turns: 0` result records no turn; the refused text is never passed on to summaries, handoffs or Remote Control callers. Claude tabs only.
+> Detail: `Kingdom_of_Claudes_Beloved_MDs/BLOCKED_PROMPT_NOTICE.md`
 
 **Markdown Rendering** - Text content in messages is rendered as formatted Markdown using `marked` (parser) and `DOMPurify` (sanitizer). Supports bold, italic, headers, lists, tables, blockquotes, inline code, links, and horizontal rules. Fenced code blocks are extracted first and rendered by `CodeBlock` (with copy/collapse); remaining text segments go through `MarkdownContent`. Bare file paths and URLs in rendered Markdown are linkified via DOM post-processing. `openFile` now normalizes pasted/link tokens (leading punctuation/wrappers), supports both `:line[:col]` and GitHub-style `#Lline[Ccol]` anchors, and falls back to basename/suffix lookup (including parent-folder lookup for `.xcodeproj`/`.xcworkspace` workspaces) before opening. Full RTL/Hebrew support with directional overrides for blockquotes, lists, and code.
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/MARKDOWN_RENDERING.md`

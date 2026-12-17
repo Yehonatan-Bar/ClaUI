@@ -15,6 +15,7 @@ import { deriveTurnFromAssistantMessage } from '../../utils/turnVitals';
 import { resolveDir } from '../../hooks/useRtlDetection';
 import { getClaudeModelLabel } from '../../utils/claudeModelDisplay';
 import { formatMessageTimestamp } from '../../utils/messageTimestamp';
+import { isOpenableApprovalUrl, reasonWithoutApprovalUrl } from '../../utils/promptBlock';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -281,8 +282,20 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
 
   const isProcessMessage = !isUser && messageToolCount > 0;
 
+  // A UserPromptSubmit hook (for example an organization security policy)
+  // refused this prompt: it never reached the model. Show that, with the
+  // hook's reason and its appeal link, instead of leaving a bubble that
+  // simply got no answer.
+  const promptBlock = isUser ? message.blocked : undefined;
+  const blockedReasonText = promptBlock
+    ? reasonWithoutApprovalUrl(promptBlock.reason, promptBlock.approvalUrl)
+    : '';
+  const blockedApprovalUrl = promptBlock && isOpenableApprovalUrl(promptBlock.approvalUrl)
+    ? promptBlock.approvalUrl
+    : undefined;
+
   return (
-    <div className={`message ${isUser ? 'message-user' : 'message-assistant'}${isFinalAnswer ? ' message-final-answer' : ''}${isProcessMessage ? ' message-process' : ''}${isSearchMatch ? ' search-match' : ''}${isCurrentSearchMatch ? ' search-current-match' : ''}${isInRevertedRange ? ' message-reverted' : ''}`} data-message-id={message.id} style={vitalsBorderStyle}>
+    <div className={`message ${isUser ? 'message-user' : 'message-assistant'}${isFinalAnswer ? ' message-final-answer' : ''}${isProcessMessage ? ' message-process' : ''}${promptBlock ? ' message-blocked' : ''}${isSearchMatch ? ' search-match' : ''}${isCurrentSearchMatch ? ' search-current-match' : ''}${isInRevertedRange ? ' message-reverted' : ''}`} data-message-id={message.id} style={vitalsBorderStyle}>
       {vitalsBorderStyle && (
         <div
           className="intensity-border-zone"
@@ -330,6 +343,14 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
         {message.redactionApplied && (
           <span className="dlp-message-badge dlp-message-badge-redacted" data-tooltip="Secret Protection redacted content before sending">
             Redacted
+          </span>
+        )}
+        {promptBlock && (
+          <span
+            className="prompt-blocked-badge"
+            data-tooltip="hook של UserPromptSubmit (למשל מדיניות אבטחה ארגונית) חסם את ההודעה, והיא לא נשלחה למודל"
+          >
+            נחסמה
           </span>
         )}
         {textContent && (
@@ -464,6 +485,25 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
         </div>
       ) : (
         <ContentBlockList contentBlocks={contentBlocks} forceLtr={forceLtr} />
+      )}
+      {promptBlock && (
+        <div className="prompt-blocked-notice" dir="rtl">
+          <div className="prompt-blocked-title">
+            ההודעה נחסמה ולא נשלחה למודל
+          </div>
+          {blockedReasonText && (
+            <div className="prompt-blocked-reason" dir="auto">{blockedReasonText}</div>
+          )}
+          {blockedApprovalUrl && (
+            <button
+              className="prompt-blocked-approval-btn"
+              onClick={() => postToExtension({ type: 'openUrl', url: blockedApprovalUrl })}
+              data-tooltip="פתיחת דף בקשת האישור בדפדפן"
+            >
+              בקש אישור
+            </button>
+          )}
+        </div>
       )}
       {!isUser && message.interrupted && (
         <div

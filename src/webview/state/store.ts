@@ -13,6 +13,7 @@ import type {
   McpNextAction,
   McpServerInfo,
   McpTemplateDefinition,
+  PromptBlockInfo,
   ProviderCapabilities,
   ProviderId,
   TypingTheme,
@@ -69,6 +70,7 @@ import type {
 } from '../../extension/multiparticipant/MultiParticipantProtocol';
 import type { AdventureBeat } from '../components/Vitals/adventure/types';
 import { deriveTurnHistoryFromMessages } from '../utils/turnVitals';
+import { findBlockedPromptTargetIndex } from '../utils/promptBlock';
 import type { AchievementLang } from '../components/Achievements/achievementI18n';
 import type { AuditEvent, SecretProtectionSettings } from '../../shared/secret-protection/types';
 import type {
@@ -105,6 +107,10 @@ export interface ChatMessage {
   // system reminders) is stored as an assistant-role message but is part of the
   // tool/process flow, NOT a real answer. Excluded from final-answer detection.
   synthetic?: boolean;
+  // A UserPromptSubmit hook (for example an organization security policy)
+  // refused this user prompt: it was never sent to the model and is missing
+  // from the session transcript. Renders the "blocked" badge and reason box.
+  blocked?: PromptBlockInfo;
 }
 
 /**
@@ -874,6 +880,9 @@ export interface AppState {
   resolveCompactBoundary: (data: { trigger: 'manual' | 'auto' | 'unknown'; preTokens?: number }) => void;
   /** Remove any lingering pending compact marker (safety net on timeout). */
   dropPendingCompact: () => void;
+  /** A UserPromptSubmit hook refused the prompt just submitted: flag its
+   *  bubble as blocked, or add a flagged bubble when it was never displayed. */
+  markPromptBlocked: (data: { reason: string; approvalUrl?: string; promptText?: string }) => void;
   setToolActivity: (detail: string | null) => void;
   setThinkingEffort: (effort: string | null) => void;
   setActivitySummary: (summary: { shortLabel: string; fullSummary: string } | null) => void;
@@ -2426,6 +2435,28 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         compactBoundaries: state.compactBoundaries.filter((b) => b.status !== 'pending'),
       };
+    }),
+
+  markPromptBlocked: ({ reason, approvalUrl, promptText }) =>
+    set((state) => {
+      const blockInfo: PromptBlockInfo = { reason, approvalUrl };
+      const targetIndex = findBlockedPromptTargetIndex(state.messages, promptText);
+      if (targetIndex >= 0) {
+        const messages = state.messages.slice();
+        messages[targetIndex] = { ...messages[targetIndex], blocked: blockInfo };
+        return { messages };
+      }
+      // The refused prompt has no bubble (it was not typed in this chat, or
+      // its bubble is gone): add one so the block is never silent.
+      const blockedMessage: ChatMessage = {
+        id: `user-blocked-${Date.now()}`,
+        role: 'user',
+        content: [{ type: 'text', text: promptText ?? '' }],
+        timestamp: Date.now(),
+        source: 'input',
+        blocked: blockInfo,
+      };
+      return { messages: [...state.messages, blockedMessage] };
     }),
 
   setToolActivity: (detail) => set({ currentToolActivity: detail }),

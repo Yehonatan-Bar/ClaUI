@@ -2,6 +2,17 @@ import * as fs from 'fs';
 import type { ContentBlock } from '../types/stream-json';
 import type { SerializedChatMessage } from '../types/webview-messages';
 import { findSessionJsonlPath } from './sessionPathResolver';
+import { parsePromptBlockedTranscriptEntry } from '../process/promptBlock';
+
+export interface ReadSessionOptions {
+  /**
+   * Also return the prompts a `UserPromptSubmit` hook refused, each flagged
+   * with `blocked`. They never reached the model, so only chat display should
+   * ask for them: anything that feeds messages back to a model (summaries,
+   * provider handoff, compaction) must leave this off.
+   */
+  includeBlockedPrompts?: boolean;
+}
 
 /**
  * Reads conversation history from Claude Code's local session storage.
@@ -17,7 +28,12 @@ export class ConversationReader {
    * Read conversation messages for a given session ID.
    * Returns messages formatted for the webview.
    */
-  readSession(sessionId: string, workspacePath?: string, claudeConfigDir?: string): SerializedChatMessage[] {
+  readSession(
+    sessionId: string,
+    workspacePath?: string,
+    claudeConfigDir?: string,
+    options: ReadSessionOptions = {},
+  ): SerializedChatMessage[] {
     const jsonlPath = findSessionJsonlPath(sessionId, workspacePath, claudeConfigDir);
     if (!jsonlPath) {
       this.log(`[ConversationReader] No JSONL file found for session ${sessionId}`);
@@ -29,7 +45,7 @@ export class ConversationReader {
     try {
       const content = fs.readFileSync(jsonlPath, 'utf-8');
       const lines = content.split('\n').filter(l => l.trim());
-      return this.parseMessages(lines);
+      return this.parseMessages(lines, options);
     } catch (err) {
       this.log(`[ConversationReader] Error reading file: ${err}`);
       return [];
@@ -40,7 +56,7 @@ export class ConversationReader {
    * Parse JSONL lines into a sequence of chat messages.
    * Merges partial assistant entries by message ID.
    */
-  private parseMessages(lines: string[]): SerializedChatMessage[] {
+  private parseMessages(lines: string[], options: ReadSessionOptions): SerializedChatMessage[] {
     const messages: SerializedChatMessage[] = [];
 
     // Track assistant blocks by message ID for merging
@@ -130,6 +146,25 @@ export class ConversationReader {
         // Entries are chronological, so the last one marks when the message finished
         // (the live path stamps a message when it finalizes, not when it starts).
         existing.timestamp = this.parseEntryTimestamp(entry) ?? existing.timestamp;
+      } else if (type === 'system' && options.includeBlockedPrompts) {
+        // A prompt a UserPromptSubmit hook refused has no `user` entry; the
+        // CLI only keeps it inside its block notice. Rebuild the bubble from
+        // there so the user still sees what was sent and why it was refused.
+        const promptBlock = parsePromptBlockedTranscriptEntry(entry);
+        if (!promptBlock) continue;
+
+        // Keep chronological order: whatever the assistant said before the
+        // blocked prompt comes first.
+        this.flushAssistantMessages(assistantBlocks, assistantOrder, messages);
+
+        messages.push({
+          id: `history-blocked-${messages.length}`,
+          role: 'user',
+          content: [{ type: 'text', text: promptBlock.promptText ?? '' }],
+          timestamp: this.resolveTimestamp(this.parseEntryTimestamp(entry), messages),
+          source: 'input',
+          blocked: { reason: promptBlock.reason, approvalUrl: promptBlock.approvalUrl },
+        });
       }
     }
 

@@ -8,6 +8,7 @@ import { ToolUseBlock } from './ToolUseBlock';
 import { BtwContextMenu } from './BtwContextMenu';
 import { BtwPopup } from './BtwPopup';
 import { formatMessageTimestamp } from '../../utils/messageTimestamp';
+import { toTranscriptMessageIndex } from '../../utils/promptBlock';
 
 /**
  * If the right-clicked element is (inside) a clickable link, return its target
@@ -118,7 +119,9 @@ export const MessageList: React.FC<MessageListProps> = ({ onScrollFractionChange
     postToExtension({
       type: 'forkFromMessage',
       sessionId,
-      forkMessageIndex: messageIndex,
+      // The extension cuts the session transcript at this index. Prompts a hook
+      // blocked are shown in the chat but are not in the transcript.
+      forkMessageIndex: toTranscriptMessageIndex(state.messages, messageIndex),
       promptText: messageText,
       messages: messagesBeforeFork,
     });
@@ -195,7 +198,8 @@ export const MessageList: React.FC<MessageListProps> = ({ onScrollFractionChange
     postToExtension({
       type: 'forkFromMessage',
       sessionId,
-      forkMessageIndex: forkIndex,
+      // Same transcript-index conversion as handleFork (blocked prompts are not in the transcript).
+      forkMessageIndex: toTranscriptMessageIndex(allMessages, forkIndex),
       promptText: btwText,
       messages: messagesForContext,
     });

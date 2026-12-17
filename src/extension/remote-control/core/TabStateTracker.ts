@@ -1,3 +1,5 @@
+import { findBlockedPromptTargetIndex } from '../../../webview/utils/promptBlock';
+import { blockedPromptContent, isBlockedChatMessage } from './blockedPromptRedaction';
 import { normalizeContent, type ContentBlockLike } from './contentFormat';
 
 /**
@@ -19,6 +21,12 @@ export interface TranscriptEntry {
   time: number;
   source?: 'input' | 'auto-prompt';
   synthetic?: boolean;
+  /**
+   * A UserPromptSubmit hook (e.g. an organization security policy) refused this
+   * prompt. It never reached the model; `content` holds a placeholder instead
+   * of the refused text (see blockedPromptRedaction.ts).
+   */
+  blocked?: true;
 }
 
 export interface PendingApproval {
@@ -160,7 +168,8 @@ export class TabStateTracker {
       if (m?.role !== 'user' && m?.role !== 'assistant') {
         continue;
       }
-      const content = normalizeContent(m.content);
+      const isBlockedPrompt = isBlockedChatMessage(m);
+      const content = isBlockedPrompt ? blockedPromptContent() : normalizeContent(m.content);
       // History replays carry tool results as user-role tool_result blocks; index them too.
       for (const block of content) {
         if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') {
@@ -175,6 +184,7 @@ export class TabStateTracker {
         time: typeof m.timestamp === 'number' ? m.timestamp : Date.now(),
         source: m.source === 'auto-prompt' ? 'auto-prompt' : m.role === 'user' ? 'input' : undefined,
         synthetic: m.synthetic === true ? true : undefined,
+        blocked: isBlockedPrompt ? true : undefined,
       });
     }
   }
@@ -215,6 +225,20 @@ export class TabStateTracker {
           source: msg.source === 'auto-prompt' ? 'auto-prompt' : 'input',
         });
         break;
+      case 'promptBlocked': {
+        // A hook refused the prompt. Mark its entry (same matching rule as the
+        // chat UI) and withhold the text: remote callers are often other models.
+        const refusedPromptText = typeof msg.promptText === 'string' ? msg.promptText : undefined;
+        const blockedEntryIndex = findBlockedPromptTargetIndex(rec.transcript, refusedPromptText);
+        if (blockedEntryIndex >= 0) {
+          const blockedEntry = rec.transcript[blockedEntryIndex];
+          blockedEntry.content = blockedPromptContent();
+          blockedEntry.blocked = true;
+        } else {
+          this.push(rec, { role: 'user', content: blockedPromptContent(), time: Date.now(), source: 'input', blocked: true });
+        }
+        break;
+      }
       case 'assistantMessage': {
         const messageId = typeof msg.messageId === 'string' ? msg.messageId : undefined;
         const content = normalizeContent(msg.content);

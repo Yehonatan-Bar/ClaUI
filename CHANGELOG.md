@@ -1,5 +1,17 @@
 # ClaUi - Changelog
 
+## v0.1.255 - 2026-12-17
+
+**Feature: prompts blocked by a hook are shown as blocked**
+
+- When a `UserPromptSubmit` hook (typically an organization security policy) refuses a prompt, its bubble is marked "נחסמה" with the hook's reason, and a "בקש אישור" button opens the appeal link when the reason contains one. Before, the chat went idle with no indication
+- Blocked prompts are restored, with the same marking, when a session is reopened: they are read from the notice the CLI writes to the session file (the refused prompt itself is not stored there as a message)
+- The closing `num_turns: 0` result of a blocked prompt records no turn, checkpoint or analysis. Forking below a blocked bubble cuts the session at the right message
+- An unseen tab gets a red dot when its prompt is blocked. Remote Control: `send_message` returns `status: "error"` with the block reason instead of `completed`; transcripts and events flag the prompt as `blocked` and withhold its text, and summaries / handoffs never include it
+- Links opened from the chat are logged without their query string
+- Claude tabs only. New pure modules `src/extension/process/promptBlock.ts`, `src/webview/utils/promptBlock.ts`, `src/extension/remote-control/core/blockedPromptRedaction.ts`
+- Tests: `npm run test:prompt-block` (parser on real CLI output, chat helpers, history restore), plus cases in `test:tabs` and `test:remote-control`
+
 ## v0.1.254 - 2026-12-16
 
 **Feature: unread dot on session tabs**

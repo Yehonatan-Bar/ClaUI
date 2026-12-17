@@ -7,7 +7,7 @@
 
 export interface SystemInitEvent {
   type: 'system';
-  subtype: string; // 'init', 'hook_started', 'hook_response', 'compact_boundary', etc.
+  subtype: string; // 'init', 'hook_started', 'hook_response', 'compact_boundary', 'informational', etc.
   session_id: string;
   tools: string[];
   model: string;
@@ -24,6 +24,14 @@ export interface SystemInitEvent {
    *  to compact."). */
   compact_result?: string;
   compact_error?: string;
+  /** Present on subtype 'informational': a notice from the CLI itself. When a
+   *  `UserPromptSubmit` hook refuses a prompt the notice reads
+   *  "UserPromptSubmit operation blocked by hook:\n<reason>\n\nOriginal prompt: <prompt>"
+   *  and `prompt_submit_outcome.kind` is 'blocked_by_hook' (parsed by
+   *  `process/promptBlock.ts`). */
+  content?: string;
+  level?: string;
+  prompt_submit_outcome?: { kind?: string; reason?: string; prompt_kept?: boolean };
 }
 
 export interface McpServerInit {

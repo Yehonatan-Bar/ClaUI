@@ -4,6 +4,7 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 import { ClaudeProcessManager, type ProcessEndedInfo, type ProcessSpawnedInfo } from '../process/ClaudeProcessManager';
 import { StreamDemux } from '../process/StreamDemux';
+import { parsePromptBlockedStreamEvent } from '../process/promptBlock';
 import { ControlProtocol } from '../process/ControlProtocol';
 import { SessionNamer } from './SessionNamer';
 import { SessionSummarizer } from './SessionSummarizer';
@@ -1913,7 +1914,10 @@ export class SessionTab implements WebviewBridge {
     const tabLog = this.log;
     const reader = new ConversationReader((msg) => tabLog(`[Tab ${this.tabNumber}] ${msg}`));
     const workspacePath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    const messages = reader.readSession(sessionId, workspacePath, this.claudeConfigDir ?? undefined);
+    // Chat display is the one reader that also wants the prompts a hook blocked.
+    const messages = reader.readSession(sessionId, workspacePath, this.claudeConfigDir ?? undefined, {
+      includeBlockedPrompts: true,
+    });
 
     // Seed the process manager with the resumed id so features that need it
     // before the CLI emits system/init (e.g. edit-and-resend) don't see null.
@@ -3073,6 +3077,17 @@ export class SessionTab implements WebviewBridge {
         const statusEvent = event as import('../types/stream-json').SystemInitEvent;
         if (statusEvent.compact_result === 'failed') {
           this.messageHandler.handleCompactFailed(statusEvent.compact_error);
+        }
+      }
+      // A UserPromptSubmit hook (for example an organization security policy)
+      // refused the prompt: the CLI answers with this notice plus an empty
+      // result, and nothing reaches the model. Forwarded directly, like
+      // compact_boundary, so the chat shows the prompt as blocked instead of
+      // going idle without a word.
+      if (event.type === 'system') {
+        const promptBlock = parsePromptBlockedStreamEvent(event);
+        if (promptBlock) {
+          this.messageHandler.handlePromptBlocked(promptBlock);
         }
       }
       // Diagnostic: log raw assistant message usage

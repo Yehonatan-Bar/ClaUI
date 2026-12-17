@@ -2024,6 +2024,33 @@ export interface CompactFailedMessage {
 }
 
 /**
+ * Why a user prompt never reached the model: a `UserPromptSubmit` hook (for
+ * example an organization security policy) refused it.
+ */
+export interface PromptBlockInfo {
+  /** Reason text supplied by the hook. Empty when the hook gave none. */
+  reason: string;
+  /** Link the hook offers for appealing the block (first http(s) URL in the reason). */
+  approvalUrl?: string;
+}
+
+/**
+ * The CLI reported that a `UserPromptSubmit` hook blocked the prompt that was
+ * just submitted, so nothing was sent to the model. The webview marks the
+ * matching user bubble as blocked (or adds one when the prompt was never
+ * displayed) and shows the reason.
+ */
+export interface PromptBlockedMessage {
+  type: 'promptBlocked';
+  /** Reason text supplied by the hook. Empty when the hook gave none. */
+  reason: string;
+  /** Link the hook offers for appealing the block. */
+  approvalUrl?: string;
+  /** The refused prompt as the CLI received it; used to find its chat bubble. */
+  promptText?: string;
+}
+
+/**
  * The extension is replacing this tab's conversation with a fresh CLI session
  * (plan approval "Yes, clear context"). The webview clears its chat state the
  * same way /clear does; the new session's first message follows.
@@ -3113,6 +3140,9 @@ export interface SerializedChatMessage {
   /** CLI-injected synthetic content (skill bodies, system reminders) restored as
    *  an assistant message; part of the tool/process flow, not a real answer. */
   synthetic?: boolean;
+  /** Set on a user prompt that a `UserPromptSubmit` hook refused: it was never
+   *  sent to the model and is not part of the transcript the CLI resumes. */
+  blocked?: PromptBlockInfo;
 }
 
 // --- Multi-Participant (Extension -> Webview) ---
@@ -3392,6 +3422,7 @@ export type ExtensionToWebviewMessage =
   | CompactSessionResultMessage
   | CompactBoundaryMessage
   | CompactFailedMessage
+  | PromptBlockedMessage
   | ConversationResetMessage
   | GitPushResultMessage
   | GitPushSettingsMessage

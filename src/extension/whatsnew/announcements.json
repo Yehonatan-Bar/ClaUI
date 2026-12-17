@@ -2,6 +2,25 @@
   "$comment": "Bundled What's New entries shown after an update (toast + in-panel banner). Add ONE entry per release that ships user-visible features; bug-fix-only releases get no entry and stay silent. 'version' is the EARLIEST extension version allowed to show the entry (vsce publish patch may assign a higher number, that is fine). 'id' must be unique and must never change once shipped. Newest entries can go anywhere in the list; the extension sorts by version.",
   "announcements": [
     {
+      "id": "2026-12-17-blocked-prompt-notice",
+      "version": "0.1.254",
+      "date": "2026-12-17",
+      "title": "Blocked messages are marked",
+      "titleHe": "הודעות שנחסמו מסומנות",
+      "highlights": [
+        "When a security policy blocks a message before it reaches the model, its bubble now shows a red \"נחסמה\" badge and the reason.",
+        "If the policy offers an appeal link, a \"בקש אישור\" button under the message opens it in your browser.",
+        "Blocked messages stay visible, with the same marking, when you reopen the session later.",
+        "A session tab you are not viewing gets a red dot when its message is blocked."
+      ],
+      "highlightsHe": [
+        "כשמדיניות אבטחה חוסמת הודעה לפני שהיא מגיעה למודל, הבועה שלה מציגה עכשיו תגית אדומה \"נחסמה\" ואת הסיבה.",
+        "אם המדיניות מציעה קישור לערעור, כפתור \"בקש אישור\" מתחת להודעה פותח אותו בדפדפן.",
+        "הודעות שנחסמו נשארות גלויות, עם אותו סימון, גם כשפותחים את הסשן מחדש.",
+        "לשונית סשן שאינה מוצגת מקבלת נקודה אדומה כשהודעה בה נחסמת."
+      ]
+    },
+    {
       "id": "2026-12-16-tab-unread-dot",
       "version": "0.1.253",
       "date": "2026-12-16",

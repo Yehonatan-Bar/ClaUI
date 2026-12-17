@@ -9278,6 +9278,69 @@ html, body, #root {
   color: #10b981;
 }
 
+/* A prompt that a UserPromptSubmit hook (for example an organization security
+   policy) refused: it never reached the model. The bubble keeps its text and
+   gains a badge plus a box with the hook's reason and its appeal link. */
+.prompt-blocked-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  vertical-align: middle;
+  text-transform: none;
+  background: color-mix(in srgb, #ef4444 22%, transparent);
+  color: #ef4444;
+}
+
+/* Extra class weight so it wins over the per-theme .message-user borders. */
+.message.message-user.message-blocked {
+  border-color: color-mix(in srgb, #ef4444 65%, transparent);
+}
+
+.prompt-blocked-notice {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, #ef4444 55%, transparent);
+  background: color-mix(in srgb, #ef4444 10%, transparent);
+  font-size: 0.92em;
+  line-height: 1.45;
+}
+
+.prompt-blocked-title {
+  font-weight: 700;
+  color: #ef4444;
+}
+
+.prompt-blocked-reason {
+  margin-top: 4px;
+  /* The reason carries dir="auto": align it by its own language, not by the
+     right-aligned Hebrew notice around it. */
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--vscode-foreground);
+  opacity: 0.9;
+}
+
+.prompt-blocked-approval-btn {
+  margin-top: 8px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--vscode-button-background) 75%, black);
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.prompt-blocked-approval-btn:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
 /* Pulsing animation for live streaming badges */
 .thinking-effort-live {
   animation: thinking-effort-pulse 1.5s ease-in-out infinite;

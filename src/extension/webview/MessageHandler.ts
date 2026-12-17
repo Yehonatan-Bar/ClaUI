@@ -28,6 +28,7 @@ import type { TokenUsageRatioTracker } from '../session/TokenUsageRatioTracker';
 import type { DeveloperUsageReporter } from '../usage/DeveloperUsageReporter';
 import type { CheckpointManager } from '../session/CheckpointManager';
 import { parseUsageLimitError } from '../process/usageLimitParser';
+import { parsePromptBlockedResultEvent, type PromptBlockDetails } from '../process/promptBlock';
 import { AuthManager } from '../auth/AuthManager';
 import type { ClaudeAccountProfile } from '../auth/ClaudeAccountProfileStore';
 import { BugReportService } from '../feedback/BugReportService';
@@ -287,6 +288,9 @@ export class MessageHandler {
   private manualCompactClosing = false;
   /** Context size after the last manual compaction (compact_boundary post_tokens). */
   private manualCompactPostTokens: number | null = null;
+  /** True between the CLI's "prompt blocked by hook" notice and the empty
+   *  `result` that closes it. That result is not a conversation turn. */
+  private promptBlockedClosing = false;
   private exitPlanApproveResumeFallbackCycleId: number | null = null;
   /** True while the CLI is between messageStart and result (assistant turn in progress) */
   private inAssistantTurn = false;
@@ -3568,7 +3572,7 @@ export class MessageHandler {
           break;
 
         case 'openUrl':
-          this.log(`Opening URL in browser: "${msg.url}"`);
+          this.log(`Opening URL in browser: "${this.describeUrlForLog(msg.url)}"`);
           this.handleOpenUrl(msg.url);
           break;
 
@@ -4602,13 +4606,23 @@ export class MessageHandler {
   private handleOpenUrl(url: string): void {
     // Basic validation: only allow http/https URLs
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      this.log(`Rejected non-HTTP URL: "${url}"`);
+      this.log(`Rejected non-HTTP URL: "${this.describeUrlForLog(url)}"`);
       return;
     }
     vscode.env.openExternal(vscode.Uri.parse(url)).then(
-      (success) => this.log(`Opened URL: ${url} (success=${success})`),
+      (success) => this.log(`Opened URL: ${this.describeUrlForLog(url)} (success=${success})`),
       (err) => this.log(`Failed to open URL: ${err}`)
     );
+  }
+
+  /**
+   * A URL as it may appear in the log: without its query string and fragment,
+   * which can carry tokens and personal identifiers (for example the appeal
+   * link of a blocked prompt names the user, the device and the policy).
+   */
+  private describeUrlForLog(url: string): string {
+    const queryOrFragmentIndex = url.search(/[?#]/);
+    return queryOrFragmentIndex >= 0 ? `${url.slice(0, queryOrFragmentIndex)} (query omitted)` : url;
   }
 
   /** Read text display settings from VS Code config and send to webview */
@@ -5833,6 +5847,9 @@ export class MessageHandler {
           this.manualCompactClosing = false;
           this.manualCompactPostTokens = null;
         }
+        // Same for a blocked prompt whose closing result never arrived: the
+        // result of this real turn must be recorded normally.
+        this.promptBlockedClosing = false;
         this.toolBlockNames.clear();
         this.toolBlockContexts.clear();
         this.currentAdventureArtifacts.clear();
@@ -6030,6 +6047,19 @@ export class MessageHandler {
     if (this.manualCompactClosing) {
       this.manualCompactClosing = false;
       this.finishManualCompact(event, source);
+      return;
+    }
+
+    // Neither is the result that closes a prompt a UserPromptSubmit hook
+    // refused: nothing reached the model. The result repeats the block notice,
+    // so it is also the fallback when the notice event itself was missed.
+    const promptBlockFromResult = parsePromptBlockedResultEvent(event);
+    if (this.promptBlockedClosing || promptBlockFromResult) {
+      if (!this.promptBlockedClosing && promptBlockFromResult) {
+        this.postPromptBlocked(promptBlockFromResult);
+      }
+      this.promptBlockedClosing = false;
+      this.finishBlockedPrompt(event, source);
       return;
     }
 
@@ -6698,6 +6728,39 @@ export class MessageHandler {
     this.webview.postMessage({ type: 'compactFailed', error });
   }
 
+  /** The CLI reported that a UserPromptSubmit hook (for example an organization
+   *  security policy) refused the prompt that was just submitted. Tell the
+   *  webview so the prompt is shown as blocked, and open the window in which
+   *  the empty closing result is consumed (see promptBlockedClosing). */
+  handlePromptBlocked(promptBlock: PromptBlockDetails): void {
+    this.promptBlockedClosing = true;
+    this.postPromptBlocked(promptBlock);
+  }
+
+  private postPromptBlocked(promptBlock: PromptBlockDetails): void {
+    // The prompt text stays out of the log: a policy refused it for a reason.
+    const reasonFirstLine = promptBlock.reason.split('\n', 1)[0].slice(0, 160);
+    this.log(
+      `Prompt blocked by a UserPromptSubmit hook: reason="${reasonFirstLine}" ` +
+      `approvalUrl=${promptBlock.approvalUrl ? 'yes' : 'no'} promptEchoed=${promptBlock.promptText !== undefined}`,
+    );
+    this.webview.postMessage({
+      type: 'promptBlocked',
+      reason: promptBlock.reason,
+      approvalUrl: promptBlock.approvalUrl,
+      promptText: promptBlock.promptText,
+    });
+  }
+
+  /** Close a blocked prompt: mark the tab idle without recording a
+   *  conversation turn (no timeline/vitals record, checkpoint or analysis). */
+  private finishBlockedPrompt(event: ResultSuccess | ResultError, source: string): void {
+    this.log(`[RESULT_HANDLER] blocked prompt closed: subtype=${event.subtype} source=${source}`);
+    this.inAssistantTurn = false;
+    this.webview.postMessage({ type: 'toolActivity', toolName: '', detail: '' });
+    this.webview.postMessage({ type: 'processBusy', busy: false });
+  }
+
   /** Close a manual /compact: report the compacted context size and mark the
    *  tab idle without recording a conversation turn. */
   private finishManualCompact(event: ResultSuccess | ResultError, source: string): void {
@@ -6744,6 +6807,7 @@ export class MessageHandler {
     this.exitPlanModeReopenCount = 0;
     this.manualCompactClosing = false;
     this.manualCompactPostTokens = null;
+    this.promptBlockedClosing = false;
     this.activitySummarizer?.reset();
     this.adventureInterpreter?.reset();
     this.turnRecords = [];

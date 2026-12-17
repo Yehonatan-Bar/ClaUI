@@ -780,7 +780,7 @@ export class RemoteControlToolHandlers {
   }
 
   private formatEntries(
-    entries: Array<Pick<TranscriptEntry, 'role' | 'content' | 'time' | 'model' | 'source' | 'synthetic'> & { index: number }>,
+    entries: Array<Pick<TranscriptEntry, 'role' | 'content' | 'time' | 'model' | 'source' | 'synthetic' | 'blocked'> & { index: number }>,
     args: Record<string, unknown>,
     toolResults?: Map<string, { content: unknown; isError: boolean }>,
   ): Record<string, unknown>[] {
@@ -795,6 +795,8 @@ export class RemoteControlToolHandlers {
         ...(e.model ? { model: e.model } : {}),
         ...(e.source === 'auto-prompt' ? { source: 'auto-prompt' } : {}),
         ...(e.synthetic ? { synthetic: true } : {}),
+        // A hook refused this prompt: it never reached the model, text withheld.
+        ...(e.blocked ? { blocked: true } : {}),
       };
       if (format === 'blocks') {
         const blocks = normalizeContent(e.content).filter(

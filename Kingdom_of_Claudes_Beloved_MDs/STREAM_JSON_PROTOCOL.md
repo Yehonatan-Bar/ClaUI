@@ -276,6 +276,39 @@ Emitted when a turn fails.
 }
 ```
 
+### Prompt blocked by a UserPromptSubmit hook
+
+A `UserPromptSubmit` hook (for example an organization security policy) can
+refuse a prompt. Nothing reaches the model; the CLI emits two events and goes
+idle (verified against CLI 2.1.348):
+
+```json
+{
+  "type": "system",
+  "subtype": "informational",
+  "level": "warning",
+  "content": "UserPromptSubmit operation blocked by hook:\n<reason>\n\nOriginal prompt: <prompt>",
+  "prevent_continuation": true,
+  "prompt_submit_outcome": { "kind": "blocked_by_hook", "prompt_kept": false, "reason": "<reason>" }
+}
+```
+
+```json
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "num_turns": 0,
+  "result": "UserPromptSubmit operation blocked by hook:\n<reason>\n\nOriginal prompt: <prompt>",
+  "prompt_ending": { "kind": "blocked_by_hook" }
+}
+```
+
+The session file gets one `system` / `informational` entry with
+`promptSubmitEnding.ending.kind: "blocked_by_hook"` and no `user` entry for the
+refused prompt. ClaUi marks the prompt's bubble as blocked and records no turn
+for the closing `result`. See `BLOCKED_PROMPT_NOTICE.md`.
+
 ---
 
 ## Input Messages (stdin)
