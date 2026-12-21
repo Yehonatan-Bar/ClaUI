@@ -625,6 +625,12 @@
    ]
   },
   {
+   "type": "getSessionConnectionInfo",
+   "interface": "GetSessionConnectionInfoRequest",
+   "fields": [],
+   "doc": "Session connection card (\"!\" above the prompt enhancer): ask for this tab's Remote Control details."
+  },
+  {
    "type": "getSkillGenStatus",
    "interface": "GetSkillGenStatusRequest",
    "fields": []
@@ -4866,6 +4872,24 @@
     }
    ],
    "doc": "--- Secret Protection (Extension -> Webview) ---"
+  },
+  {
+   "type": "sessionConnectionInfo",
+   "interface": "SessionConnectionInfoMessage",
+   "fields": [
+    {
+     "name": "info",
+     "type": "SessionConnectionInfo | null",
+     "optional": false
+    },
+    {
+     "name": "error",
+     "type": "string",
+     "optional": true,
+     "doc": "User-facing reason when `info` is null."
+    }
+   ],
+   "doc": "--- Remote Control (MCP): session connection card --- Reply to `getSessionConnectionInfo`: how another agent reaches this tab, or why it cannot."
   },
   {
    "type": "sessionEnded",

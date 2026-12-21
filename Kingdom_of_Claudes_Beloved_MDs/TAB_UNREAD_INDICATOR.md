@@ -62,6 +62,13 @@ TabManager.handleTabAttentionChanged
 
 `npm run test:tabs` (`tests/tabs/tabAttention.test.ts`): tracker rules (incl. a blocked prompt), the question-mark check, the folder roll-up, the icon SVG and the per-variant icon file names.
 
+## Debugging "no dot"
+
+Every change is logged in `Output -> ClaUi` as `[TabAttention] Tab <n> unread=done|question|none`. A finished turn shows as `Emitting turnComplete` (Claude tabs). Read the two together with the `ViewState changed` lines:
+- `turnComplete` with no `[TabAttention]` line and the tab `visible=true` at that moment: correct, the user was looking at it.
+- `[TabAttention] ... unread=done` present but nothing on screen: a rendering problem (rail or icon).
+- No `[TabAttention]` lines at all in a window whose `[WhatsNew] version=` predates the feature: the window runs old code (reload it; every open VS Code window runs its own copy).
+
 ## Limits
 
 - Not persisted: a window reload starts with no dots.

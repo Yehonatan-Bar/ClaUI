@@ -2080,6 +2080,7 @@
     "lint": "eslint src --ext ts,tsx",
     "test:review-loop": "node --import tsx --test tests/review-loop/reviewLoopPrompts.test.ts",
     "test:spawn-cli": "node --import tsx --test tests/process/spawnCli.test.ts",
+    "test:git-env": "node --import tsx --test tests/process/gitConfigEnv.test.ts",
     "test:usage-limit": "node --import tsx --test tests/process/usageLimitParser.test.ts",
     "test:codex-models": "node --import tsx --test tests/process/codexModelCache.test.ts tests/unit/codexModels.test.ts",
     "test:codex-exec": "node --import tsx --test tests/process/codexExecArgs.test.ts tests/process/codexErrorText.test.ts tests/process/codexExecDemux.test.ts",

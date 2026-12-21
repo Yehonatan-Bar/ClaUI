@@ -43,6 +43,17 @@ Stores or clears the API key. Empty string = delete.
 ### `maskApiKey(key: string | undefined): string`
 Returns `****abcd` (last 4 chars) or empty string.
 
+## Git Config Env Repair (`gitConfigEnv.ts`)
+
+`repairGitConfigEnv(env): string[]` in `src/extension/process/gitConfigEnv.ts`, called once on `process.env` at the start of `activate()` (`src/extension/extension.ts`), before anything spawns.
+
+- **Problem:** git reads extra config from `GIT_CONFIG_COUNT` + `GIT_CONFIG_KEY_<i>` / `GIT_CONFIG_VALUE_<i>`. If any value is missing, every git command aborts with `missing config value GIT_CONFIG_VALUE_<i>` (exit 128). The Codex desktop app sets some values to the empty string (to reset `credential.<url>.helper` before adding its own), and VS Code drops empty-valued variables when it starts the extension host. A VS Code launched from Codex therefore breaks git for ClaUi's git push button, its DLP diff scan, and the git calls of Claude / Codex sessions.
+- **Repair:** for each `i < GIT_CONFIG_COUNT` whose KEY exists and VALUE does not, set the VALUE to `''`. Returns the names it filled; `[]` = unchanged. No-op when the count is absent or not a plain integer; never invents a value for a missing KEY.
+- **Scope:** mutating `process.env` (not a per-spawn copy) is deliberate: every spawn point inherits it, directly or through `buildSanitizedEnv()` / `buildClaudeCliEnv()`. Other extensions in the same extension host see the repaired values too, which only turns "git cannot run" into "git runs".
+- **Log:** `[GitEnv] Restored missing GIT_CONFIG_VALUE_0, ... as empty (GIT_CONFIG_COUNT=N)` when it changed something.
+- **Not covered:** VS Code's integrated terminals are started outside the extension host, so this repair does not reach them; a full VS Code restart from the Start menu (not from Codex) gives everything a clean environment.
+- **Tests:** `npm run test:git-env` (`tests/process/gitConfigEnv.test.ts`), including real git through `cmd` and Windows PowerShell.
+
 ## Spawn Points
 
 All CLI spawn points use `envUtils`. Every new spawn point MUST use `buildClaudeCliEnv` (for Claude CLI) or `buildSanitizedEnv` (for non-Claude processes).

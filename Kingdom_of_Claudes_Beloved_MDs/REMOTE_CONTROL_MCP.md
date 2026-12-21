@@ -73,6 +73,40 @@ Measured on 2026-10-08, each agent asked in Hebrew from an unrelated folder with
 with no memory and no access to the repo) and Codex CLI both found the installed package, read the guide (Codex also read
 README and `CONNECT.md`) and answered with the right Windows commands.
 
+### Session connection card (the "!" button in the chat input)
+
+Every Claude and Codex chat tab shows a small "!" button above the prompt-enhancer (✨) button
+(`SessionConnectionInfoButton.tsx`, in the `.enhance-column` of `InputArea.tsx`; shown even where the
+enhancer is not). Clicking it opens a card with what another agent needs to reach THIS tab, plus a
+**Copy** button that copies a ready-to-paste guide:
+
+- **Target:** the window's workspace folder, the tab name, id and number, the provider and model, the
+  session id, and the window instance id.
+- **Connect:** the `register` / `mcp-config --client codex` commands and an `mcpServers` JSON line,
+  all with this machine's real node and launcher paths.
+- **Tool calls:** `select_instance`, then `get_tab`, `get_messages`, `send_message` and `wait_for_idle`,
+  written as valid JSON.
+- **Without MCP:** the same steps as CLI commands with `--instance` / `--tab`, plus the exit codes.
+- **Fallback:** `resume_session` with the session id, for when the tab is gone.
+- **Rules:** no global settings changes, no touching other tabs.
+
+Flow: the webview posts `getSessionConnectionInfo` (a QUERY UI action) on every open. The tab
+(`SessionTab` / `CodexSessionTab`) answers with `sessionConnectionInfoMessage(tabId)` from
+`sessionConnectionInfoProvider.ts`, and the reply is posted as `sessionConnectionInfo { info, error? }`.
+The builder is installed by `RemoteControlService` (`sessionConnectionInfo(tabId)`, which gathers the
+facts) and removed on dispose. The text comes from the pure `buildSessionConnectionInfo()` in
+`src/remote-control-shared/sessionConnectionGuide.ts`.
+
+Selector choices:
+- **Window:** `select_instance` / `--instance` use the workspace folder, because it is stable across
+  VS Code restarts and the instance id is not. A window without a folder falls back to the instance id.
+- **Tab:** `tabId` uses the tab name, because tab numbers are reassigned on reload. When another tab
+  has the same name, or the name is empty, it uses the tab id.
+- **CLI:** the commands use the tab number, because a non-ASCII name can be garbled by a console code page.
+
+Mode `off` shows a warning in the card and at the top of the guide. The guide never contains the token.
+Multi-participant tabs do not answer: the card shows "no answer" after 5 s.
+
 ---
 
 ## Architecture
@@ -136,11 +170,13 @@ Two ways in, same tools:
 | `src/remote-control-shared/instanceRegistry.ts` | Window records (atomic writes, dead-PID cleanup, legacy-record normalization), window selection, start requests (`writeStartRequest` / `takeStartRequests`), token file, constant-time compare |
 | `src/remote-control-shared/runtimeInstaller.ts` | Installs versioned bundles + stable launchers + Python client (never downgrades `current.json`, keeps one previous version). Resolves the node command, generates per-client configs (`clientConfigs()`), and writes `connection.json` / `CONNECT.md` |
 | `src/remote-control-shared/pythonClient.ts` | Source of `claui_client.py` (written by the installer) |
+| `src/remote-control-shared/sessionConnectionGuide.ts` | Pure builder of the session connection card: selectors + the ready-to-paste guide (`buildSessionConnectionInfo`) |
 | `src/remote-control-shared/httpClient.ts` | Minimal JSON HTTP client (runtime, CLI, tests) |
 | `src/extension/remote-control/RemoteControlTap.ts` | Process-wide in/out observation point used by the tab classes. One Remote Control listener (`setListener`) plus always-on observers (`addObserver`, used by the tab unread dot, see `TAB_UNREAD_INDICATOR.md`) |
+| `src/extension/remote-control/sessionConnectionInfoProvider.ts` | Process-wide hook the tabs call to answer `getSessionConnectionInfo`; the builder is installed by `RemoteControlService` |
 | `src/extension/remote-control/RemoteControlService.ts` | Modes (incl. legacy `enabled` migration), window record + heartbeat, start-request watcher, server start/stop, runtime install at activation, VS Code MCP provider, status bar item, setup quick pick, commands |
 | `src/extension/remote-control/RemoteControlToolHandlers.ts` | Implementation of every `instance` tool; central validation + read-only check |
-| `src/extension/remote-control/uiActionCatalog.generated.json` | Generated list of all 236 UI actions and 200 UI events with fields (from `webview-messages.ts`) |
+| `src/extension/remote-control/uiActionCatalog.generated.json` | Generated list of all 237 UI actions and 201 UI events with fields (from `webview-messages.ts`) |
 | `src/extension/remote-control/core/RemoteControlHttpServer.ts` | Localhost server: Host/Origin checks, auth-before-body, routes, SSE, limits |
 | `src/extension/remote-control/core/EventLog.ts` | Ring buffer (3000) + live subscribers + long-poll; live-only noisy types |
 | `src/extension/remote-control/core/TabStateTracker.ts` | Per-tab transcript (upsert by messageId, history replace, tool results, `blocked` flag on prompts a hook refused), busy / model / cost / last turn / pending approval / usage-limit / scheduled state |
@@ -307,7 +343,7 @@ trusted.
 | Limits | 32 MB body, 64 concurrent requests, 16 SSE clients (each disconnected when more than 4 MB is waiting unread), 15 s header timeout, 30 s body-read timeout, images 10 MB each / 10 per message, argument string/array/depth caps |
 | Abandoned calls | A queued `send_message` / approval whose caller disconnected or timed out before its turn is NOT dispatched (`status: cancelled`, `sent: false`); waiters on an already-aborted request resolve immediately |
 | Access level | `accessLevel: readOnly` blocks every mutating tool (read-style UI queries such as `getProjectAnalytics` stay allowed) |
-| Sensitive actions | UI actions are an allowlist (`accessPolicy.ts`): each of the 236 types sits in exactly one of BLOCKED / QUERY / NORMAL / SENSITIVE (a test enforces it), and anything unclassified - e.g. a UI action added later - is sensitive. Sensitive through `dispatch_ui_action`, `execute_command` and `update_setting`: credentials / API keys / sign-in, git push / worktrees / merges, MCP server config, security policy (Secret Protection, SPA, WAG, accelerator hooks and their settings), Bridge Provider routing (`setCouncilSettings`, every `bridge.*` setting - providers can point at any URL and key file), checkpoint revert/redo, external-folder import, SkillGen, files / URLs / terminals / clipboard / file pickers, external sends (bug report, feedback), data deletion, multi-participant actions, and settings holding paths, URLs, scripts or tokens. Blocked unless `allowSensitiveActions` is on |
+| Sensitive actions | UI actions are an allowlist (`accessPolicy.ts`): each of the 237 types sits in exactly one of BLOCKED / QUERY / NORMAL / SENSITIVE (a test enforces it), and anything unclassified - e.g. a UI action added later - is sensitive. Sensitive through `dispatch_ui_action`, `execute_command` and `update_setting`: credentials / API keys / sign-in, git push / worktrees / merges, MCP server config, security policy (Secret Protection, SPA, WAG, accelerator hooks and their settings), Bridge Provider routing (`setCouncilSettings`, every `bridge.*` setting - providers can point at any URL and key file), checkpoint revert/redo, external-folder import, SkillGen, files / URLs / terminals / clipboard / file pickers, external sends (bug report, feedback), data deletion, multi-participant actions, and settings holding paths, URLs, scripts or tokens. Blocked unless `allowSensitiveActions` is on |
 | Never remote | `claudeMirror.remoteControl.*` settings and commands, non-ClaUi VS Code commands, commands missing from the manifest, webview lifecycle messages (`ready`, `diag`, telemetry) |
 | Secrets | `get_settings` redacts token / API-key style values; event payloads redact credential keys |
 | Blocked prompts | A prompt that a `UserPromptSubmit` hook refused (e.g. an organization security policy) is returned by `get_messages` as `blocked: true` with a placeholder instead of its text; `promptBlocked` events carry the reason but not the prompt, and blocked messages in history / fork payloads lose their text. Disk reads never include blocked prompts. The `sendMessage` / `userMessage` events recorded before the hook answered are not rewritten |
@@ -409,6 +445,7 @@ print(tab["status"], tab["response"])
 
 - `tests/remote-control/catalogAndPolicy.test.ts` - catalog integrity, handler coverage, allowlist completeness (every UI action classified once), validator, schedule parsing
 - `tests/remote-control/coreState.test.ts` - event log, compaction, formatting, tracker, turn waiter states, aborted callers
+- `tests/remote-control/sessionConnectionGuide.test.ts` - connection card: selectors, valid tool-call / MCP JSON, quoted paths, mode-off warning, no-session and Electron fallbacks, provider error paths
 - `tests/remote-control/httpServer.test.ts` - auth, Origin/Host/URL-token refusals, REST + MCP over HTTP, events, SSE (incl. slow-client disconnect), port fallback
 - `tests/remote-control/runtime.test.ts` - registry, selection, token, start requests, a simulated `auto` window started on demand by the real stdio MCP server, CLI (incl. mode-off error, `mcp-config`), runtime installer (launchers, no downgrade, pruning, manifest), client-config escaping, stale heartbeats, recency-only fallback, Node client library, Python client (skipped without Python)
 

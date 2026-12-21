@@ -21,6 +21,7 @@ import { registerDiscoverCommand } from './session/SessionDiscovery';
 import { ClaUiSidebarViewProvider } from './sidebar/ClaUiSidebarViewProvider';
 import { cleanupOrphanedProcesses } from './process/orphanCleanup';
 import { ProcessMemorySampler } from './process/ProcessMemorySampler';
+import { repairGitConfigEnv } from './process/gitConfigEnv';
 import { TabGroupStore } from './session/TabGroupStore';
 import { TabGroupsTreeProvider } from './views/TabGroupsTreeProvider';
 import { ProjectHistoryTreeProvider } from './views/ProjectHistoryTreeProvider';
@@ -69,6 +70,16 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   log('Extension activating...');
+
+  // Repair git's env config BEFORE anything spawns a child process. When VS
+  // Code is launched from the Codex desktop app, GIT_CONFIG_COUNT arrives but
+  // its empty GIT_CONFIG_VALUE_<i> entries do not, and every git call (push
+  // button, Claude / Codex sessions) fails with exit 128. Children inherit
+  // process.env, so one repair here covers all of them.
+  const restoredGitConfigValues = repairGitConfigEnv(process.env);
+  if (restoredGitConfigValues.length > 0) {
+    log(`[GitEnv] Restored missing ${restoredGitConfigValues.join(', ')} as empty (GIT_CONFIG_COUNT=${process.env.GIT_CONFIG_COUNT}); without this git fails with "missing config value"`);
+  }
 
   // Bridge Providers: mirror claudeMirror.bridge.* settings into
   // ~/.claui/bridge.json for the bundled bridge runtime (Grok / Antigravity /

@@ -1,5 +1,20 @@
 # ClaUi - Changelog
 
+## v0.1.256 - 2026-12-21
+
+**Feature: session connection card**
+
+- A "!" button above the prompt-enhancer button in every Claude and Codex chat tab opens a card that shows how another agent can reach THIS tab through Remote Control: the window, tab name / id / number, provider and model, and session id
+- Copy puts a ready-to-paste guide on the clipboard. It covers the MCP connection (Claude Code `register`, Codex `mcp-config`, the `mcpServers` JSON with this machine's paths); `select_instance` / `get_tab` / `get_messages` / `send_message` / `wait_for_idle` calls as valid JSON; the CLI equivalents; a `resume_session` fallback; and usage rules
+- The details are fetched on every open, so they follow renames and session changes. The window is addressed by its workspace folder (stable across restarts), and the tab by its name (or by its id when the name is shared)
+- New UI action `getSessionConnectionInfo` (QUERY class) and event `sessionConnectionInfo`. Pure builder `src/remote-control-shared/sessionConnectionGuide.ts`, tests in `tests/remote-control/sessionConnectionGuide.test.ts`
+
+**Fix: git works when VS Code was opened from the Codex app**
+
+- The Git button no longer fails with "missing config value GIT_CONFIG_VALUE_0 ... git status failed (exit 128)" in a VS Code that was started from the Codex desktop app. The same fix applies to the git commands run by Claude and Codex sessions in ClaUi tabs
+- Cause: Codex sets some of git's `GIT_CONFIG_VALUE_<i>` variables to the empty string, and VS Code drops empty variables when it starts extensions, so git saw an incomplete config set and refused every command. At startup ClaUi now restores the missing values (log line `[GitEnv] Restored missing ...`). New pure module `src/extension/process/gitConfigEnv.ts`
+- Tests: `npm run test:git-env` (includes real git through `cmd` and Windows PowerShell)
+
 ## v0.1.255 - 2026-12-17
 
 **Feature: prompts blocked by a hook are shown as blocked**

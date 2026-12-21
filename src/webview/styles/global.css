@@ -6843,6 +6843,142 @@ html, body, #root {
   align-items: flex-end;
 }
 
+/* Column holding the session connection card button ("!") above the prompt enhancer */
+.enhance-column {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.session-connection-info {
+  position: relative;
+  display: flex;
+}
+
+.session-connection-info-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 32px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 1px solid var(--vscode-input-border, #3c3c3c);
+  border-radius: 4px;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  opacity: 0.8;
+  transition: background 0.15s, color 0.15s, opacity 0.15s;
+}
+
+.session-connection-info-button:hover,
+.session-connection-info-button.active {
+  opacity: 1;
+  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--vscode-textLink-foreground, #3794ff);
+  border-color: var(--vscode-focusBorder);
+}
+
+.session-connection-card {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  width: 460px;
+  min-width: 220px;
+  max-width: calc(100vw - 150px);
+  background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  border: 1px solid var(--vscode-panel-border, #333);
+  border-radius: 8px;
+  padding: 10px 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  z-index: 100;
+  text-align: left;
+  animation: enhancePopIn 0.15s ease-out;
+}
+
+.session-connection-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.session-connection-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vscode-editor-foreground);
+}
+
+.session-connection-copy {
+  padding: 3px 12px;
+  font-size: 12px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.session-connection-copy:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.session-connection-copy:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.session-connection-copy.copied {
+  background: var(--vscode-testing-iconPassed, #388a34);
+}
+
+.session-connection-card-note {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.session-connection-card-error {
+  font-size: 12px;
+  color: var(--vscode-errorForeground, #f44747);
+  margin-bottom: 6px;
+}
+
+.session-connection-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.session-connection-facts dt {
+  color: var(--vscode-descriptionForeground);
+}
+
+.session-connection-facts dd {
+  margin: 0;
+  color: var(--vscode-editor-foreground);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.session-connection-guide {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 8px;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre;
+  background: var(--vscode-textCodeBlock-background, rgba(0, 0, 0, 0.2));
+  border-radius: 4px;
+  user-select: text;
+}
+
 .enhance-button {
   display: flex;
   align-items: center;

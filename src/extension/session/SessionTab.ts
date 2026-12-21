@@ -54,6 +54,7 @@ import { writeTabIconFile } from './tabIcon';
 import { BackgroundSession } from './BackgroundSession';
 import { MergeAssistantSession, type MergeAssistantStartOptions } from './MergeAssistantSession';
 import { remoteControlTap } from '../remote-control/RemoteControlTap';
+import { sessionConnectionInfoMessage } from '../remote-control/sessionConnectionInfoProvider';
 import { TabRemoteControl } from '../claude-remote/tabRemoteControl';
 import { remoteSessionTitle } from '../claude-remote/claudeRemoteLogic';
 import {
@@ -2824,6 +2825,11 @@ export class SessionTab implements WebviewBridge {
       return;
     }
     remoteControlTap.inbound(this.id, message);
+    // Session connection card ("!" above the prompt enhancer): reply with this tab's Remote Control details.
+    if (message.type === 'getSessionConnectionInfo') {
+      this.postMessage(sessionConnectionInfoMessage(this.id));
+      return;
+    }
     // Handle rename request from the tab header bar (not from React)
     if (message.type === 'renameTab') {
       void this.handleRenameRequest();

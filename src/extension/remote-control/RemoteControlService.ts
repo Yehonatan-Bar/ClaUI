@@ -12,8 +12,12 @@ import { EventLog } from './core/EventLog';
 import { TabStateTracker } from './core/TabStateTracker';
 import { RemoteControlHttpServer, type RemoteControlBackend } from './core/RemoteControlHttpServer';
 import { RemoteControlToolHandlers } from './RemoteControlToolHandlers';
+import { setSessionConnectionInfoBuilder } from './sessionConnectionInfoProvider';
+import { buildSessionConnectionInfo, type SessionConnectionInfo } from '../../remote-control-shared/sessionConnectionGuide';
 import {
+  CLI_BIN,
   CONNECT_DOC,
+  MCP_SERVER_BIN,
   MCP_SERVER_NAME,
   REQUESTS_DIR,
   type AccessLevel,
@@ -123,6 +127,8 @@ export class RemoteControlService implements vscode.Disposable {
     // The tracker is always fed, so transcripts are complete whenever a client
     // connects. Events are recorded only while serving.
     remoteControlTap.setListener((tabId, direction, message) => this.onTap(tabId, direction, message));
+    // The "!" connection card in each chat tab asks this service for its details.
+    setSessionConnectionInfoBuilder((tabId) => this.sessionConnectionInfo(tabId));
 
     this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 98);
     this.statusBarItem.command = 'claudeMirror.remoteControl.setup';
@@ -290,6 +296,7 @@ export class RemoteControlService implements vscode.Disposable {
   dispose(): void {
     this.disposed = true;
     remoteControlTap.setListener(null);
+    setSessionConnectionInfoBuilder(null);
     removeInstance(this.instanceId);
     void this.stopServer('window closing');
     for (const d of this.disposables) {
@@ -337,6 +344,41 @@ export class RemoteControlService implements vscode.Disposable {
       allowSensitiveActions: settings.allowSensitiveActions,
       endpoint: this.server ? `http://127.0.0.1:${this.server.port}` : null,
     };
+  }
+
+  /**
+   * Connection card for one tab (the "!" button above the prompt enhancer):
+   * window + tab + session facts and a ready-to-paste guide for another agent.
+   * Built on request, so it always reflects the tab's current name and session.
+   */
+  private sessionConnectionInfo(tabId: string): SessionConnectionInfo | null {
+    const summaries = this.tabManager.listTabs();
+    const summary = summaries.find((tab) => tab.id === tabId);
+    if (!summary) {
+      return null;
+    }
+    const normalizedName = summary.displayName.trim().toLowerCase();
+    const sameNameCount = summaries.filter((tab) => tab.displayName.trim().toLowerCase() === normalizedName).length;
+    const node = this.nodeCommand();
+    return buildSessionConnectionInfo({
+      mode: this.readSettings().mode,
+      serving: !!this.server,
+      instanceId: this.instanceId,
+      workspaceName: vscode.workspace.name ?? '(no folder)',
+      workspaceFolders: (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath),
+      tabId: summary.id,
+      tabNumber: summary.tabNumber,
+      tabName: summary.displayName,
+      tabNameIsAmbiguous: sameNameCount > 1,
+      provider: summary.provider,
+      model: this.tracker.getState(summary.id).model ?? null,
+      sessionId: summary.sessionId,
+      nodeCommand: node.command,
+      nodeEnv: node.env,
+      mcpLauncher: MCP_SERVER_BIN,
+      cliLauncher: CLI_BIN,
+      connectDoc: CONNECT_DOC,
+    });
   }
 
   /** This window's discovery record, written in every mode (serving or not). */

@@ -5,6 +5,7 @@ import { detectRtl, isLikelyEnglish } from '../../hooks/useRtlDetection';
 import { GitPushPanel } from './GitPushPanel';
 import { CustomSnippetPanel } from './CustomSnippetPanel';
 import { FileMentionPopup } from './FileMentionPopup';
+import { SessionConnectionInfoButton } from './SessionConnectionInfoButton';
 import { useFileMention } from '../../hooks/useFileMention';
 import { SlashCommandPopup } from './SlashCommandPopup';
 import { useSlashCommand } from '../../hooks/useSlashCommand';
@@ -2438,6 +2439,9 @@ export const InputArea: React.FC = () => {
           )}
         </div>
         <div className="input-buttons">
+          {/* Column: session connection card ("!") above the prompt enhancer */}
+          <div className="enhance-column">
+          <SessionConnectionInfoButton />
           {providerCapabilities.supportsPromptEnhancer && (
             <div className="enhance-button-group" ref={enhanceGroupRef}>
               <button
@@ -2487,6 +2491,7 @@ export const InputArea: React.FC = () => {
               )}
             </div>
           )}
+          </div>
           {isBusy && (
             <button
               className="cancel-button"

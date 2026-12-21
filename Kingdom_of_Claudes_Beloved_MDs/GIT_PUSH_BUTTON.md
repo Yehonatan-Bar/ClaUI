@@ -96,4 +96,16 @@ Type instruction in panel -> click "Ask Claude"
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/git-push.ps1 -Message "commit message"
 ```
 
-The script checks for changes, stages all, commits with the message, and pushes. Exits cleanly if there are no changes. 30-second timeout in the extension prevents hanging.
+The script checks for changes, stages all, commits with the message, and pushes. Exits cleanly if there are no changes. A 120-second timeout in the extension prevents hanging. Failures are written to stderr as `git-push failed: <reason>`, and the extension shows stdout + stderr in the toast.
+
+## Git Environment Repair
+
+The script inherits the extension host's environment. When VS Code is launched from the Codex desktop app, that environment holds `GIT_CONFIG_COUNT` but not its empty `GIT_CONFIG_VALUE_<i>` entries, and git then refuses every command:
+
+```
+error: missing config value GIT_CONFIG_VALUE_0
+fatal: unable to parse command-line config
+git-push failed: git status failed (exit 128). Is this a git repository with git on PATH?
+```
+
+`repairGitConfigEnv()` (`src/extension/process/gitConfigEnv.ts`) runs at the start of `activate()` and restores the missing values as empty, so the button, the DLP diff scan, and Claude / Codex sessions all get a working git. When it changes something, the ClaUi log shows a `[GitEnv] Restored missing ...` line. Detail: `API_KEY_MANAGEMENT.md` (section "Git Config Env Repair").

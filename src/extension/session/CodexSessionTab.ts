@@ -36,6 +36,7 @@ import { isCodexTracingLogLine, takeCompleteStderrLines } from '../process/codex
 import type { HandoffProvider, HandoffSourceSnapshot } from './handoff/HandoffTypes';
 import type { ContentBlock } from '../types/stream-json';
 import { remoteControlTap } from '../remote-control/RemoteControlTap';
+import { sessionConnectionInfoMessage } from '../remote-control/sessionConnectionInfoProvider';
 
 /**
  * Codex runtime tab (Stage 2 MVP): logical session per tab, one `codex exec` process per turn.
@@ -1516,6 +1517,11 @@ export class CodexSessionTab implements WebviewBridge, CodexSessionController {
       return;
     }
     remoteControlTap.inbound(this.id, message);
+    // Session connection card ("!" above the prompt enhancer): reply with this tab's Remote Control details.
+    if (message.type === 'getSessionConnectionInfo') {
+      this.postMessage(sessionConnectionInfoMessage(this.id));
+      return;
+    }
     if (message.type === 'renameTab') {
       void this.handleRenameRequest();
       return;

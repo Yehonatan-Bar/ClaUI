@@ -50,6 +50,7 @@ export const QUERY_UI_ACTIONS = new Set<string>([
   'getMergePreview',
   'getProjectAnalytics',
   'getPromptHistory',
+  'getSessionConnectionInfo',
   'getSkillGenStatus',
   'getTokenRatioData',
   'getWorktreeList',

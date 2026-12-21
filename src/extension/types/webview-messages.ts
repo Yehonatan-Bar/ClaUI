@@ -3,6 +3,7 @@
  */
 
 import type { ContentBlock } from './stream-json';
+import type { SessionConnectionInfo } from '../../remote-control-shared/sessionConnectionGuide';
 import type {
   WorktreeWithSessions,
   WorktreeActionResult,
@@ -946,6 +947,11 @@ export interface GetProjectAnalyticsRequest {
   type: 'getProjectAnalytics';
 }
 
+/** Session connection card ("!" above the prompt enhancer): ask for this tab's Remote Control details. */
+export interface GetSessionConnectionInfoRequest {
+  type: 'getSessionConnectionInfo';
+}
+
 export interface EnhancePromptRequest {
   type: 'enhancePrompt';
   text: string;
@@ -1438,6 +1444,7 @@ export type WebviewToExtensionMessage =
   | SetTurnAnalysisEnabledRequest
   | SetAnalysisModelRequest
   | GetProjectAnalyticsRequest
+  | GetSessionConnectionInfoRequest
   | EnhancePromptRequest
   | SetAutoEnhanceRequest
   | SetEnhancerModelRequest
@@ -3372,6 +3379,16 @@ export interface ClaudeRemoteStateMessage {
   error: string | null;
 }
 
+// --- Remote Control (MCP): session connection card ---
+
+/** Reply to `getSessionConnectionInfo`: how another agent reaches this tab, or why it cannot. */
+export interface SessionConnectionInfoMessage {
+  type: 'sessionConnectionInfo';
+  info: SessionConnectionInfo | null;
+  /** User-facing reason when `info` is null. */
+  error?: string;
+}
+
 export type ExtensionToWebviewMessage =
   | CouncilSettingsMessage
   | McpInventoryMessage
@@ -3572,7 +3589,8 @@ export type ExtensionToWebviewMessage =
   | ReviewLoopSessionEnabledSettingMessage
   | ReviewLoopMaxRoundsSettingMessage
   | WhatsNewStateMessage
-  | ClaudeRemoteStateMessage;
+  | ClaudeRemoteStateMessage
+  | SessionConnectionInfoMessage;
 
 // --- Super Particle Accelerator (Extension -> Webview) ---
 export interface SuperParticleAcceleratorStatusMessage {

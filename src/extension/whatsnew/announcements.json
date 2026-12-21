@@ -2,6 +2,23 @@
   "$comment": "Bundled What's New entries shown after an update (toast + in-panel banner). Add ONE entry per release that ships user-visible features; bug-fix-only releases get no entry and stay silent. 'version' is the EARLIEST extension version allowed to show the entry (vsce publish patch may assign a higher number, that is fine). 'id' must be unique and must never change once shipped. Newest entries can go anywhere in the list; the extension sorts by version.",
   "announcements": [
     {
+      "id": "2026-12-21-session-connection-card",
+      "version": "0.1.255",
+      "date": "2026-12-21",
+      "title": "Connect an agent to a session",
+      "titleHe": "חיבור סוכן לסשן",
+      "highlights": [
+        "A new \"!\" button above the prompt enhancer shows how another AI agent can connect to this exact chat tab.",
+        "It lists the VS Code window, tab name, session id and model, with the MCP and command-line steps for this computer.",
+        "Click Copy to copy the full guide and paste it into the other agent, such as Claude Code or Codex."
+      ],
+      "highlightsHe": [
+        "כפתור \"!\" חדש מעל כפתור שיפור הפרומפט מראה איך סוכן AI אחר יכול להתחבר בדיוק ללשונית הצ'אט הזאת.",
+        "הוא מציג את חלון VS Code, שם הלשונית, מזהה הסשן והמודל, יחד עם שלבי החיבור דרך MCP ושורת הפקודה במחשב הזה.",
+        "לחצו על Copy כדי להעתיק את המדריך המלא ולהדביק אותו בסוכן האחר, למשל Claude Code או Codex."
+      ]
+    },
+    {
       "id": "2026-12-17-blocked-prompt-notice",
       "version": "0.1.254",
       "date": "2026-12-17",
