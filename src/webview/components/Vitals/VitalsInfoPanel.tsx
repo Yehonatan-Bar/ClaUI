@@ -13,6 +13,7 @@ const LANGUAGE_OPTIONS = [
 const MODEL_OPTIONS = [
   { value: 'claude-haiku-4-5-20251001', label: 'Haiku 4.5 (fast, cheap)' },
   { value: 'claude-haiku-5-5', label: 'Haiku 5.5 (newest, lowest price per token)' },
+  { value: 'claude-sonnet-5-6', label: 'Sonnet 5.6 (newest Sonnet, low cost)' },
   { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5 (fast, near-Opus, low cost)' },
   { value: 'claude-sonnet-5', label: 'Sonnet 5 (agentic, low cost)' },
   { value: 'claude-sonnet-4-6', label: 'Sonnet 4.6 (balanced)' },

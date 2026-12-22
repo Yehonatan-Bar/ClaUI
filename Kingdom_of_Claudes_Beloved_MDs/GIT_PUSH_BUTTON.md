@@ -5,9 +5,8 @@ One-click git add/commit/push from the status bar UI, driven by VS Code configur
 ## What It Does
 
 A "Git" control in the status bar executes `scripts/git-push.ps1` which:
-1. Stages all changes (`git add -A`)
-2. Commits with the session tab name as the commit message
-3. Pushes to the remote
+1. Stages all changes (`git add -A`) and commits them with the session tab name as the commit message, if there are any
+2. Pushes the current branch with `--follow-tags`, also when nothing was committed, so commits and release tags made elsewhere (`vsce publish patch`, an earlier failed push) reach the remote too
 
 ## Key Files
 
@@ -96,7 +95,14 @@ Type instruction in panel -> click "Ask Claude"
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/git-push.ps1 -Message "commit message"
 ```
 
-The script checks for changes, stages all, commits with the message, and pushes. Exits cleanly if there are no changes. A 120-second timeout in the extension prevents hanging. Failures are written to stderr as `git-push failed: <reason>`, and the extension shows stdout + stderr in the toast.
+The script runs from the workspace (`scripts/**` is excluded from the `.vsix` by `.vscodeignore`), so edits take effect on the next click without a deploy. It is a script of this repository, not part of the extension: other workspaces provide their own script at `claudeMirror.gitPush.scriptPath`.
+
+- **Commit step:** only when `git status --porcelain` shows changes; otherwise prints `Nothing to commit - working tree clean.` and continues.
+- **Push step (always):** `git push --follow-tags` to the branch's push target. A branch without an upstream is published with `--set-upstream origin <branch>`; a detached HEAD fails with a clear message. `--follow-tags` sends only annotated tags that point into the pushed history.
+- **Result line:** `All changes committed and pushed`, `Pushed commits that were not on the remote yet`, or `Nothing to push - the remote already has everything`, followed by git's own output (its `To <url>` line shows where the push went).
+- **Errors:** written to stderr as `git-push failed: <reason>` (exit 1). `Invoke-GitCaptured` turns each git stderr line into plain text, so Windows PowerShell's `NativeCommandError` / `At line:...` decoration never reaches the toast.
+- **Limits:** pushes only the current branch (not `main` when working on another branch); a 120-second timeout in the extension prevents hanging. The extension shows stdout + stderr in the toast.
+- **Tests:** `npm run test:git-push-script` (`tests/scripts/gitPushScript.test.ts`) runs the real script with Windows PowerShell against a sandbox remote: commit + push, clean tree with a version commit + tag, nothing to push, new branch, rejected push.
 
 ## Git Environment Repair
 

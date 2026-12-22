@@ -1,5 +1,19 @@
 # ClaUi - Changelog
 
+## v0.1.257 - 2026-12-22
+
+**Feature: Claude Opus 5.6 and Sonnet 5.6**
+
+- New models `claude-opus-5-6` (Opus 5.6) and `claude-sonnet-5-6` (Sonnet 5.6), released 2026-12-21: 1M-token context, 128K output, default effort `medium`. Same prices as the 5.5 models (Opus $4/$20, cache write $5, cache read $0.20; Sonnet $2/$10, $2.50, $0.10), with their own rows in both price tables so they are never priced as Opus 5 / Sonnet 5
+- Claude Code CLI 2.1.354 or newer recognizes them (the CLI's new default Opus and Sonnet). Fast mode does not run on Opus 5.6 on the Claude API (Google Cloud only), so the fast-mode text now lists Fable 5.2, Mythos 5.2, Opus 5.5 and Opus 5 (Opus 4.8 lost fast mode on 2026-11-30)
+- Sonnet 5.6 is also offered for background analysis (`claudeMirror.analysisModel`, Vitals panel) and the prompt enhancer
+
+**Feature: shorter Model dropdown with a "More models" section**
+
+- The Model dropdown in the AI chip lists only Default, Fable 5.2, Opus 5.6, Opus 5.5, Sonnet 5.6, Sonnet 5.5 and Haiku 5.5. The other 13 models (Mythos 5.2/5.1/5, Fable 5.1/5, Opus 5/4.8/4.7/4.6, Sonnet 5/4.6/4.5, Haiku 4.5) sit under a collapsible "More models (13)" row in the same menu; it opens expanded when the selected model is one of them
+- The dropdown is now a custom listbox (`ModelSelector.tsx`) instead of a native `<select>`: keyboard (arrows, Home/End, Enter, Escape), outside click and window blur close it, and it positions itself inside the window. Which models are "more" is the `underMoreModels` flag in `CLAUDE_MODEL_OPTIONS` (`claudeModelDisplay.ts`); the settings enum, `/model` slash list and Remote Control `list_models` still list every model
+- Tests: `npm run test:claude-models`
+
 ## v0.1.256 - 2026-12-21
 
 **Feature: session connection card**

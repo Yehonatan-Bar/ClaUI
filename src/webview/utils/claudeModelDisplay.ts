@@ -1,30 +1,52 @@
 export interface ClaudeModelOption {
   label: string;
   value: string;
+  /**
+   * Older and limited-availability models. The model picker lists them under
+   * its collapsible "More models" section instead of the main list; everything
+   * else (labels, Remote Control list_models, the /model slash list) still
+   * treats them as regular options.
+   */
+  underMoreModels?: boolean;
 }
 
+/**
+ * Every selectable Claude model, grouped by family, newest first.
+ * The main picker list is the options WITHOUT `underMoreModels`:
+ * Default, Fable 5.2, Opus 5.6, Opus 5.5, Sonnet 5.6, Sonnet 5.5, Haiku 5.5.
+ */
 export const CLAUDE_MODEL_OPTIONS: ClaudeModelOption[] = [
   // Mythos models are limited-availability: only organizations Anthropic has
   // verified can run them; for everyone else the CLI reports the model as unavailable.
-  { label: 'Mythos 5.2', value: 'claude-mythos-5-2' },
-  { label: 'Mythos 5.1', value: 'claude-mythos-5-1' },
-  { label: 'Mythos 5 (Blocked)', value: 'claude-mythos-5' },
+  { label: 'Mythos 5.2', value: 'claude-mythos-5-2', underMoreModels: true },
+  { label: 'Mythos 5.1', value: 'claude-mythos-5-1', underMoreModels: true },
+  { label: 'Mythos 5 (Blocked)', value: 'claude-mythos-5', underMoreModels: true },
   { label: 'Default', value: '' },
   { label: 'Fable 5.2', value: 'claude-fable-5-2' },
-  { label: 'Fable 5.1', value: 'claude-fable-5-1' },
-  { label: 'Fable 5', value: 'claude-fable-5' },
+  { label: 'Fable 5.1', value: 'claude-fable-5-1', underMoreModels: true },
+  { label: 'Fable 5', value: 'claude-fable-5', underMoreModels: true },
+  { label: 'Opus 5.6', value: 'claude-opus-5-6' },
   { label: 'Opus 5.5', value: 'claude-opus-5-5' },
-  { label: 'Opus 5', value: 'claude-opus-5' },
-  { label: 'Opus 4.8', value: 'claude-opus-4-8' },
-  { label: 'Opus 4.7', value: 'claude-opus-4-7' },
+  { label: 'Opus 5', value: 'claude-opus-5', underMoreModels: true },
+  { label: 'Opus 4.8', value: 'claude-opus-4-8', underMoreModels: true },
+  { label: 'Opus 4.7', value: 'claude-opus-4-7', underMoreModels: true },
+  { label: 'Opus 4.6', value: 'claude-opus-4-6', underMoreModels: true },
+  { label: 'Sonnet 5.6', value: 'claude-sonnet-5-6' },
   { label: 'Sonnet 5.5', value: 'claude-sonnet-5-5' },
-  { label: 'Sonnet 5', value: 'claude-sonnet-5' },
-  { label: 'Sonnet 4.6', value: 'claude-sonnet-4-6' },
-  { label: 'Sonnet 4.5', value: 'claude-sonnet-4-5-20250929' },
-  { label: 'Opus 4.6', value: 'claude-opus-4-6' },
+  { label: 'Sonnet 5', value: 'claude-sonnet-5', underMoreModels: true },
+  { label: 'Sonnet 4.6', value: 'claude-sonnet-4-6', underMoreModels: true },
+  { label: 'Sonnet 4.5', value: 'claude-sonnet-4-5-20250929', underMoreModels: true },
   { label: 'Haiku 5.5', value: 'claude-haiku-5-5' },
-  { label: 'Haiku 4.5', value: 'claude-haiku-4-5-20251001' },
+  { label: 'Haiku 4.5', value: 'claude-haiku-4-5-20251001', underMoreModels: true },
 ];
+
+/** Options shown directly in the model picker (Default first). */
+export const MAIN_CLAUDE_MODEL_OPTIONS: ClaudeModelOption[] =
+  CLAUDE_MODEL_OPTIONS.filter((option) => !option.underMoreModels);
+
+/** Options the model picker hides behind its "More models" section. */
+export const MORE_CLAUDE_MODEL_OPTIONS: ClaudeModelOption[] =
+  CLAUDE_MODEL_OPTIONS.filter((option) => option.underMoreModels);
 
 const STATUS_VALUES = new Set(['connected', 'unknown']);
 const CLAUDE_FAMILIES = new Set(['opus', 'sonnet', 'haiku', 'fable', 'mythos']);

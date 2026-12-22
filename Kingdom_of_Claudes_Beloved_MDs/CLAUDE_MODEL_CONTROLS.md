@@ -1,13 +1,15 @@
 # Claude Model Controls (Model, Thinking Effort, Fast Mode)
 
-Snapshot: 2026-12-08. Model lineup: Mythos 5.2, Mythos 5.1 (limited availability),
-Fable 5.2, Fable 5.1, Fable 5, Opus 5.5, Opus 5, Opus 4.8/4.7/4.6,
-Sonnet 5.5/5/4.6/4.5, Haiku 5.5/4.5 are selectable; Mythos 5 is marked blocked.
+Snapshot: 2026-12-22. Model lineup: the picker shows Default, Fable 5.2, Opus 5.6,
+Opus 5.5, Sonnet 5.6, Sonnet 5.5 and Haiku 5.5 directly; its collapsible
+"More models" row holds Mythos 5.2, Mythos 5.1 (limited availability), Mythos 5
+(marked blocked), Fable 5.1, Fable 5, Opus 5, Opus 4.8/4.7/4.6, Sonnet 5/4.6/4.5
+and Haiku 4.5.
 
 This document covers the three Claude-side controls exposed in the AI chip's
 model area:
 
-1. **Model selection** (including Fable 5.2)
+1. **Model selection** (including Opus 5.6, Sonnet 5.6 and the More models section)
 2. **Thinking effort level** (`--effort`)
 3. **Fast mode** (`--settings` overlay)
 
@@ -77,13 +79,49 @@ Relevant shared files:
 
 ---
 
-## 1. Model selection (including Fable 5.2)
+## 1. Model selection
 
 ### User surface
 
 The `Model` dropdown (`ModelSelector.tsx`) lives at the top of the AI chip
 dropdown for Claude tabs. When connected, the currently active runtime model
 label is shown next to the dropdown and as its tooltip (`Active: <label>`).
+
+**Main list and "More models".** The menu lists the current models directly:
+`Default`, Fable 5.2, Opus 5.6, Opus 5.5, Sonnet 5.6, Sonnet 5.5, Haiku 5.5
+(`MAIN_CLAUDE_MODEL_OPTIONS`). Every other model (Mythos 5.2/5.1/5, Fable 5.1/5,
+Opus 5/4.8/4.7/4.6, Sonnet 5/4.6/4.5, Haiku 4.5; `MORE_CLAUDE_MODEL_OPTIONS`) sits
+under a collapsible `More models (13)` row below the main rows, indented. Clicking
+the row toggles the section. When the selected model is one of the "more" models,
+the menu opens with the section already expanded so the checked row is visible.
+Which section a model belongs to is the `underMoreModels` flag on its
+`CLAUDE_MODEL_OPTIONS` entry; both lists are derived from it. The
+`claudeMirror.model` settings enum, the `/model` slash-command list and Remote
+Control `list_models` are unaffected and still list every model.
+
+**Custom listbox, not a native `<select>`.** A native select cannot nest a
+collapsible group, so the picker is a button (`.model-picker-trigger`, reusing the
+`.model-selector-select` box style) that opens a `role="listbox"` menu
+(`.model-picker-menu`) of `<button role="option">` rows:
+
+- The menu is `position: fixed`, placed from the trigger's rectangle in a
+  `useLayoutEffect`, so the AI-chip popup never clips it. On open it goes below the
+  trigger when the list fits there or below has more room, otherwise above it. The
+  chosen top edge is kept while the menu stays open, so expanding `More models`
+  grows the list downward; the menu is lifted only as far as needed to keep its
+  bottom inside the window, and it scrolls when taller than the window.
+- On open, focus moves to the selected row (scrolled into view). Arrow keys move
+  between rows (wrapping), Home/End jump, Enter/Space pick, Escape closes and
+  returns focus to the trigger (the key event is stopped so the AI chip stays
+  open), Tab closes. ArrowDown/ArrowUp on the closed trigger open it.
+- A click outside the menu (including the other AI-chip controls) closes only this
+  menu, through its own `useOutsideClick('model-selector-menu', ...)` entry; the AI
+  chip keeps its own entry and stays open. Leaving the webview (window blur) closes
+  it too.
+- Picking the already selected row only closes the menu; picking another one posts
+  `setModel` as before.
+- With bridge providers installed, the Claude rows get a `Claude` group label and
+  the bridge options follow under `Bridge Providers`.
 
 **Default-resolution hint.** Because the `Default` option passes no `--model`
 flag and lets the CLI choose (see "CLI argument" below), `ModelSelector`
@@ -112,13 +150,13 @@ last resolution lets it display the likely model immediately.
 When `Default` is selected, `resolvedDefaultLabel = liveDefaultLabel ??
 rememberedDefaultLabel` drives:
 
-- **Tooltip** (`data-tooltip` on the `<select>`):
+- **Tooltip** (`data-tooltip` on the trigger button, not shown while the menu is open):
   - live known: `Default: Claude CLI is running <label>`
   - remembered only: `Default: Claude CLI will run <label> (confirmed once the session starts)`
   - neither: `Default: Claude CLI picks the model (resolved once the session starts)`
-- **Inline option label:** the `Default` option text becomes `Default (<label>)`
-  (e.g. `Default (Opus 4.6)`) so the resolved/likely model is visible in the open
-  dropdown, where native `<option>` elements cannot render the CSS `data-tooltip`.
+- **Inline row label:** the `Default` row text, and the closed trigger when Default
+  is selected, becomes `Default (<label>)` (e.g. `Default (Opus 5.6)`), so the
+  resolved/likely model is visible without hovering.
 
 **Persistence + push.** When a session spawned with no `--model` reaches its
 `system/init` (so `event.model` *is* the default resolution), `MessageHandler`
@@ -130,36 +168,39 @@ same value is re-sent to every webview from the `ready` handler
 
 ### Options
 
-Defined once in `src/webview/utils/claudeModelDisplay.ts` (`CLAUDE_MODEL_OPTIONS`)
-and mirrored in the `claudeMirror.model` enum in `package.json`:
+Defined once in `src/webview/utils/claudeModelDisplay.ts` (`CLAUDE_MODEL_OPTIONS`,
+grouped by family, newest first) and mirrored in the same order in the
+`claudeMirror.model` enum in `package.json`:
 
-| Label | Model id (`--model` value) |
-|-------|----------------------------|
-| Mythos 5.2 | `claude-mythos-5-2` |
-| Mythos 5.1 | `claude-mythos-5-1` |
-| Mythos 5 (Blocked) | `claude-mythos-5` |
-| Default | `""` (CLI default) |
-| Fable 5.2 | `claude-fable-5-2` |
-| Fable 5.1 | `claude-fable-5-1` |
-| Fable 5 | `claude-fable-5` |
-| Opus 5.5 | `claude-opus-5-5` |
-| Opus 5 | `claude-opus-5` |
-| Opus 4.8 | `claude-opus-4-8` |
-| Opus 4.7 | `claude-opus-4-7` |
-| Sonnet 5.5 | `claude-sonnet-5-5` |
-| Sonnet 5 | `claude-sonnet-5` |
-| Sonnet 4.6 | `claude-sonnet-4-6` |
-| Sonnet 4.5 | `claude-sonnet-4-5-20250929` |
-| Opus 4.6 | `claude-opus-4-6` |
-| Haiku 5.5 | `claude-haiku-5-5` |
-| Haiku 4.5 | `claude-haiku-4-5-20251001` |
+| Label | Model id (`--model` value) | Picker section |
+|-------|----------------------------|----------------|
+| Mythos 5.2 | `claude-mythos-5-2` | More models |
+| Mythos 5.1 | `claude-mythos-5-1` | More models |
+| Mythos 5 (Blocked) | `claude-mythos-5` | More models |
+| Default | `""` (CLI default) | Main |
+| Fable 5.2 | `claude-fable-5-2` | Main |
+| Fable 5.1 | `claude-fable-5-1` | More models |
+| Fable 5 | `claude-fable-5` | More models |
+| Opus 5.6 | `claude-opus-5-6` | Main |
+| Opus 5.5 | `claude-opus-5-5` | Main |
+| Opus 5 | `claude-opus-5` | More models |
+| Opus 4.8 | `claude-opus-4-8` | More models |
+| Opus 4.7 | `claude-opus-4-7` | More models |
+| Opus 4.6 | `claude-opus-4-6` | More models |
+| Sonnet 5.6 | `claude-sonnet-5-6` | Main |
+| Sonnet 5.5 | `claude-sonnet-5-5` | Main |
+| Sonnet 5 | `claude-sonnet-5` | More models |
+| Sonnet 4.6 | `claude-sonnet-4-6` | More models |
+| Sonnet 4.5 | `claude-sonnet-4-5-20250929` | More models |
+| Haiku 5.5 | `claude-haiku-5-5` | Main |
+| Haiku 4.5 | `claude-haiku-4-5-20251001` | More models |
 
 If `selectedModel` is a value not present in the list (e.g. a model id typed
 directly into `settings.json`), `ModelSelector` appends a synthetic
-`Custom (<label>)` option so the dropdown can display the current selection.
+`Custom (<label>)` row to the main list so the menu can display the current selection.
 
-The Mythos group is listed first (at the top of the dropdown, above `Default`),
-newest first: Mythos 5.2 (`claude-mythos-5-2`), Mythos 5.1 (`claude-mythos-5-1`),
+The Mythos group comes first in `CLAUDE_MODEL_OPTIONS`, so it heads the
+`More models` section, newest first: Mythos 5.2 (`claude-mythos-5-2`), Mythos 5.1 (`claude-mythos-5-1`),
 Mythos 5 (`claude-mythos-5`). Mythos models are **limited availability**: only
 organizations Anthropic has verified (for example through its Cyber Verification
 Program) can run them. For any other account the CLI ends the turn with "There's
@@ -175,8 +216,9 @@ row in both price tables, so the longest-prefix resolver never prices
 mode ($16/$80, like Fable 5.2) and defaults to effort `high`. Claude Code CLI
 2.1.322 recognizes both new ids (own 1M window, list-price cost); the CLI changelog
 does not list Mythos releases, so the earliest CLI version that knows them is not
-documented. The Fable group follows after `Default`, newest first: Fable 5.2 (`claude-fable-5-2`),
-Fable 5.1 (`claude-fable-5-1`), Fable 5 (`claude-fable-5`). All three are
+documented. The Fable group follows after `Default`, newest first: Fable 5.2 (`claude-fable-5-2`,
+main list), then Fable 5.1 (`claude-fable-5-1`) and Fable 5 (`claude-fable-5`) under
+More models. All three are
 general-availability models with a 1M-token context window, so their labels
 carry no `(Blocked)` marker.
 
@@ -198,16 +240,29 @@ price tables (`LOCAL_PRICES` in `DeveloperUsageReporter.ts` and `DEFAULT_PRICES`
 in `server/src/usage/PriceDefaults.ts`) rather than inheriting Fable 5's row
 through the prefix fallback.
 
-Opus 5.5 (`claude-opus-5-5`, released 2026-09-22) is Anthropic's flagship model
-for long-running agentic coding and knowledge work and its recommended default
-for most workloads. It has a 1M-token context window, a 128K max output, and a
+Opus 5.6 (`claude-opus-5-6`, released 2026-12-21) is Anthropic's current Opus and
+its recommended default for most workloads; from Claude Code CLI **2.1.354** on
+(the first version that recognizes it) it is also the CLI's default Opus. It has a
+1M-token context window, a 128K max output, thinking that cannot be turned off, and
+a default effort of `medium`. It costs the same as Opus 5.5 ($4/$20 per 1M
+input/output, cache write $5, cache read $0.20) and has its own row in both price
+tables, so the longest-prefix resolver never prices it through the `claude-opus-5`
+row. Fast mode runs on Opus 5.6 only on Google Cloud, not on the Claude API, so the
+Speed control has no effect on it (use Opus 5.5 for fast output). On Enterprise
+plans an admin must turn Opus 5.6 and Sonnet 5.6 on first. An older CLI still runs
+it (the API accepts the id) but logs `unrecognized_model`, assumes a 200K window for
+its own auto-compaction, and reports its cost basis as unknown; ClaUi's gauge and
+price tables do not depend on the CLI for this. It heads the Opus group, directly
+after Fable 5.
+
+Opus 5.5 (`claude-opus-5-5`, released 2026-09-22) is the previous Opus, for
+long-running agentic coding and knowledge work. It has a 1M-token context window, a 128K max output, and a
 default effort of `medium`. It is priced ~20% below Opus 5 — $4/$20 per 1M
 input/output, cache write $5, cache read $0.20 (5% of input, not the 10% the other
 Opus rows use) — so it gets its own row in both price tables (`LOCAL_PRICES` in
 `DeveloperUsageReporter.ts` and `DEFAULT_PRICES` in
 `server/src/usage/PriceDefaults.ts`) rather than inheriting Opus 5's row through
-the longest-prefix fallback. It is listed directly after Fable 5 as the top of
-the Opus group.
+the longest-prefix fallback. It is listed directly below Opus 5.6.
 
 Opus 5 (`claude-opus-5`, released 2026-07-24) is the previous flagship everyday
 model — near-Fable quality at Opus-tier pricing ($5/$25 per 1M input/output, the
@@ -216,17 +271,26 @@ Opus 5.5.
 
 **Context windows are not uniform.** `getModelMaxContext()` in
 `src/webview/utils/modelContextLimits.ts` returns `1_000_000` for the 1M-context
-models — Fable 5.2, Fable 5.1, Fable 5, Mythos 5.2, Mythos 5.1, Mythos 5, Opus 5.5, Opus 5, Opus 4.6/4.7/4.8, Sonnet 5.5, Sonnet 5, Sonnet 4.6, and Haiku 5.5 — and
+models — Fable 5.2, Fable 5.1, Fable 5, Mythos 5.2, Mythos 5.1, Mythos 5, Opus 5.6, Opus 5.5, Opus 5, Opus 4.6/4.7/4.8, Sonnet 5.6, Sonnet 5.5, Sonnet 5, Sonnet 4.6, and Haiku 5.5 — and
 `200_000` for other Claude models (Sonnet 4.5, Haiku 4.5, and older Claude
 models), so the context-usage gauge scales correctly. `inferClaudeModelLabel()`
 also treats `fable` and `mythos` as known families. For Codex (`gpt-*`/`codex`)
 models it takes an optional `codexModelOptions` argument and prefers each model's
 dynamic active `context_window` from the CLI cache (see `CODEX_INTEGRATION_PROGRESS.md`).
 
-Sonnet 5.5 (`claude-sonnet-5-5`, released 2026-09-28) is Anthropic's current
-Sonnet and the Claude Code CLI's default Sonnet — near-Opus quality, 30%+ faster
-output than Sonnet 5, with a 1M-token context window, a 128K max output, and
-adaptive thinking on by default. It is listed directly above Sonnet 5. The CLI
+Sonnet 5.6 (`claude-sonnet-5-6`, released 2026-12-21) is Anthropic's current Sonnet;
+from Claude Code CLI **2.1.354** on (the first version that recognizes it) it is also
+the CLI's default Sonnet. It has a 1M-token context window, a 128K max output,
+thinking that cannot be turned off (the CLI reports an error when
+`CLAUDE_CODE_EXTRA_BODY` disables it), and a default effort of `medium`. It costs the
+same as Sonnet 5.5 and has its own row in both price tables. It heads the Sonnet
+group and is also offered for background analysis (`claudeMirror.analysisModel`,
+Vitals panel) and the prompt enhancer (`claudeMirror.promptEnhancer.model`).
+
+Sonnet 5.5 (`claude-sonnet-5-5`, released 2026-09-28) is the previous Sonnet —
+near-Opus quality, 30%+ faster output than Sonnet 5, with a 1M-token context window,
+a 128K max output, and adaptive thinking on by default. It is listed between
+Sonnet 5.6 and Sonnet 5. The CLI
 recognizes it from **Claude Code CLI 2.1.284** on; an older CLI still runs it (the
 API accepts the id) but logs `unrecognized_model`, assumes a 200K window for its
 own auto-compaction, and reports its cost basis as unknown. ClaUi's gauge and
@@ -235,13 +299,13 @@ price tables do not depend on the CLI for this, so they stay correct either way.
 Sonnet 5 (alias `claude-sonnet-5`, dated id `claude-sonnet-5-20260630`) is the
 previous Sonnet, also with a 1M-token context window. Its dated id resolves to the
 `Sonnet 5` label via the prefix match in `getClaudeModelLabel()`, and the exact
-match keeps `claude-sonnet-5-5` from being shown as "Sonnet 5".
+match keeps `claude-sonnet-5-6` and `claude-sonnet-5-5` from being shown as "Sonnet 5".
 
-Sonnet 5.5 and Sonnet 5 share $2/$10 per 1M input/output and a $2.50 cache write
-(Sonnet 5's launch price became its standard price), but cache reads differ:
-Sonnet 5.5 pays $0.10 (5% of input), Sonnet 5 pays $0.20. Both have rows in
-`LOCAL_PRICES` and `DEFAULT_PRICES`; Sonnet 5.5 has its own row so its price never
-depends on the `claude-sonnet-5` prefix fallback.
+Sonnet 5.6, Sonnet 5.5 and Sonnet 5 share $2/$10 per 1M input/output and a $2.50
+cache write (Sonnet 5's launch price became its standard price), but cache reads
+differ: Sonnet 5.6 and 5.5 pay $0.10 (5% of input), Sonnet 5 pays $0.20. All three
+have rows in `LOCAL_PRICES` and `DEFAULT_PRICES`; Sonnet 5.6 and 5.5 have their own
+rows so their price never depends on the `claude-sonnet-5` prefix fallback.
 
 Haiku 5.5 (`claude-haiku-5-5`, released 2026-10-07) is Anthropic's fastest and
 cheapest current model, for high-volume, latency-sensitive work. It has a 1M-token
@@ -436,10 +500,10 @@ session start)".
 
 | Label | `--effort` value | Notes |
 |-------|------------------|-------|
-| Default | `""` | model default (High on Fable 5.2, Mythos 5.2 and Sonnet 5.5, Medium on Opus 5.5 and Haiku 5.5); no flag passed |
+| Default | `""` | model default (High on Fable 5.2, Mythos 5.2 and Sonnet 5.5, Medium on Opus 5.6, Opus 5.5, Sonnet 5.6 and Haiku 5.5); no flag passed |
 | Low | `low` | efficient, minimal token usage |
 | Medium | `medium` | balanced cost/quality |
-| High | `high` | default for Opus |
+| High | `high` | deeper reasoning, more tokens |
 | Extra High | `xhigh` | recommended for coding tasks |
 | Max | `max` | maximum capability, highest token usage |
 
@@ -544,13 +608,14 @@ The `Speed` dropdown (`ClaudeFastModeSelector.tsx`) sits below the effort
 dropdown in the AI chip. Options are `Default` and `Fast`. When `Fast` is
 selected, a lightning indicator (the U+21AF glyph) appears in the AI chip beside
 the model name (`.ai-chip-fast` in `global.css`). Tooltip: "Claude Fast mode
-(~2.5x faster output on Fable 5.2, Mythos 5.2 and Opus, costs more; applies on next session start)".
+(~2.5x faster output on Fable 5.2, Mythos 5.2 and Opus 5.5, not Opus 5.6; costs more; applies on next session start)".
 
-Fast mode roughly 2.5x's output tokens/sec. It only has an effect on Fable 5.2,
-Mythos 5.2, Opus 5.5, Opus 5 and Opus 4.8 (Opus 5 and 4.8 in research preview;
-Anthropic removes Opus 4.8 fast mode on 2026-11-30); it is a no-op on other models.
-On supported models it costs more: Fable 5.2 and Mythos 5.2 $16/$80 per 1M
-input/output, Opus 5.5 $8/$40.
+Fast mode roughly 2.5x's output tokens/sec. On the Claude API it only has an
+effect on Fable 5.2, Mythos 5.2, Opus 5.5 and Opus 5 (Opus 5 in research preview,
+with access from Anthropic); it is a no-op on other models. Opus 5.6 runs fast only
+on Google Cloud, and Opus 4.8 lost fast mode on 2026-11-30. On supported models it
+costs more: Fable 5.2 and Mythos 5.2 $16/$80 per 1M input/output, Opus 5.5 $8/$40,
+Opus 5 $10/$50.
 The selector is intentionally **not** gated by the selected model (to avoid the
 control popping in and out of the UI); the CLI decides whether fast mode applies.
 
@@ -631,7 +696,7 @@ a non-empty level, `--settings` only when fast mode is enabled.
 |---------|------|---------|--------|
 | `claudeMirror.model` | string (enum) | `""` | Seeds the model for **new** tabs. Live model switching is per-session (each tab tracks its own selection); a change does not affect already-open sessions |
 | `claudeMirror.effortLevel` | string (enum) | `""` | Thinking effort -> `--effort`; applies on next session start |
-| `claudeMirror.fastMode` | boolean | `false` | Fast mode -> `--settings` overlay; Fable 5.2, Mythos 5.2 and Opus 5.5/5/4.8 only; applies on next session start |
+| `claudeMirror.fastMode` | boolean | `false` | Fast mode -> `--settings` overlay; Fable 5.2, Mythos 5.2 and Opus 5.5/5 only (not Opus 5.6); applies on next session start |
 
 ---
 
@@ -693,15 +758,19 @@ additionally sends `defaultModelHint`
   `selectedClaudeEffort`, `selectedClaudeFastMode`
   (+ `setSelectedModel`/`setLastResolvedDefaultModel`/other `setSelected*` actions)
 - `src/webview/hooks/useClaudeStream.ts` — `modelSetting`/`defaultModelHint`/`claudeEffortSetting`/`claudeFastModeSetting` cases
-- `src/webview/utils/claudeModelDisplay.ts` — `CLAUDE_MODEL_OPTIONS`, `getClaudeModelLabel`, `getClaudeModelCompactLabel`
-- `src/webview/components/ModelSelector/ModelSelector.tsx`
+- `src/webview/utils/claudeModelDisplay.ts` — `CLAUDE_MODEL_OPTIONS` (with the `underMoreModels` flag),
+  `MAIN_CLAUDE_MODEL_OPTIONS` / `MORE_CLAUDE_MODEL_OPTIONS`, `getClaudeModelLabel`, `getClaudeModelCompactLabel`
+- `src/webview/components/ModelSelector/ModelSelector.tsx` — custom listbox: main rows, collapsible
+  More models section, fixed positioning, keyboard and outside-click handling
 - `src/webview/components/ModelSelector/ClaudeEffortSelector.tsx`
 - `src/webview/components/ModelSelector/ClaudeFastModeSelector.tsx`
 - `src/webview/components/StatusBar/AIChip.tsx` — hosts the selectors + `↯` indicator + immediate model display
 - `src/webview/components/ChatView/MessageBubble.tsx` — per-message effort badge
 - `src/webview/components/ChatView/MessageList.tsx` — live (streaming) effort badge
-- `src/webview/styles/global.css` — `.ai-chip-fast` indicator style;
+- `src/webview/styles/global.css` — `.model-picker-*` menu styles; `.ai-chip-fast` indicator style;
   `.thinking-effort-{badge,low,medium,high,xhigh,max,live}` badge styles
+- `tests/unit/claudeModels.test.ts` — labels, main / More models split, context windows,
+  price rows (`npm run test:claude-models`)
 
 ---
 
@@ -710,7 +779,7 @@ additionally sends `defaultModelHint`
 - **Effort and fast mode apply on the next session start**, not mid-session.
   This is deliberate: switching mid-session would force a cache miss and (for
   fast mode) extra cost. Only model switches are live.
-- **Fast mode works only on Fable 5.2, Mythos 5.2 and Opus 5.5/5/4.8**; selecting it on any
+- **Fast mode works only on Fable 5.2, Mythos 5.2 and Opus 5.5/5** (not Opus 5.6 on the Claude API); selecting it on any
   other model has no effect (and the UI does not block it).
 - **Fast mode relies on `--settings` merge semantics.** If a future CLI version
   changes `--settings` to replace rather than merge, the overlay would need to

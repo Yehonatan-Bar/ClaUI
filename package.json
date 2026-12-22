@@ -907,15 +907,17 @@
             "claude-fable-5-2",
             "claude-fable-5-1",
             "claude-fable-5",
+            "claude-opus-5-6",
             "claude-opus-5-5",
             "claude-opus-5",
             "claude-opus-4-8",
             "claude-opus-4-7",
+            "claude-opus-4-6",
+            "claude-sonnet-5-6",
             "claude-sonnet-5-5",
             "claude-sonnet-5",
             "claude-sonnet-4-6",
             "claude-sonnet-4-5-20250929",
-            "claude-opus-4-6",
             "claude-haiku-5-5",
             "claude-haiku-4-5-20251001"
           ],
@@ -927,15 +929,17 @@
             "Claude Fable 5.2 - most capable Claude model, 20% cheaper than Fable 5.1, 1M-token context (needs Claude Code CLI 2.1.321+)",
             "Claude Fable 5.1 - previous most capable Claude model, 1M-token context",
             "Claude Fable 5 - older Fable model, 1M-token context",
-            "Claude Opus 5.5 - flagship for agentic coding, ~20% cheaper than Opus 5, 1M-token context",
-            "Claude Opus 5 - previous flagship everyday model, 1M-token context",
+            "Claude Opus 5.6 - newest Opus, flagship for agentic coding, same price as Opus 5.5, 1M-token context (needs Claude Code CLI 2.1.354+)",
+            "Claude Opus 5.5 - previous Opus, ~20% cheaper than Opus 5, 1M-token context",
+            "Claude Opus 5 - older flagship everyday model, 1M-token context",
             "Claude Opus 4.8",
             "Claude Opus 4.7",
-            "Claude Sonnet 5.5 - fastest near-Opus Sonnet, low cost, 1M-token context (needs Claude Code CLI 2.1.284+)",
-            "Claude Sonnet 5 - previous agentic Sonnet, 1M-token context",
+            "Claude Opus 4.6",
+            "Claude Sonnet 5.6 - newest Sonnet, same price as Sonnet 5.5, 1M-token context (needs Claude Code CLI 2.1.354+)",
+            "Claude Sonnet 5.5 - previous Sonnet, fast and near-Opus, low cost, 1M-token context (needs Claude Code CLI 2.1.284+)",
+            "Claude Sonnet 5 - older agentic Sonnet, 1M-token context",
             "Claude Sonnet 4.6",
             "Claude Sonnet 4.5",
-            "Claude Opus 4.6",
             "Claude Haiku 5.5 - fastest and cheapest Claude model, 1M-token context (needs Claude Code CLI 2.1.293+)",
             "Claude Haiku 4.5"
           ],
@@ -953,10 +957,10 @@
             "max"
           ],
           "enumDescriptions": [
-            "Default (model default - High on Fable 5.2, Mythos 5.2 and Sonnet 5.5, Medium on Opus 5.5 and Haiku 5.5)",
+            "Default (model default - High on Fable 5.2, Mythos 5.2 and Sonnet 5.5, Medium on Opus 5.6, Opus 5.5, Sonnet 5.6 and Haiku 5.5)",
             "Low - efficient, minimal token usage",
             "Medium - balanced cost/quality",
-            "High - default for Opus",
+            "High - deeper reasoning, more tokens",
             "Extra High - recommended for coding tasks",
             "Max - maximum capability, highest token usage"
           ],
@@ -965,7 +969,7 @@
         "claudeMirror.fastMode": {
           "type": "boolean",
           "default": false,
-          "description": "Claude Fast mode: ~2.5x faster output on Fable 5.2, Mythos 5.2, Opus 5.5, Opus 5 and Opus 4.8. Costs more and has no effect on other models. Applies when the next session starts."
+          "description": "Claude Fast mode: ~2.5x faster output on Fable 5.2, Mythos 5.2, Opus 5.5 and Opus 5 (not Opus 5.6, which runs fast only on Google Cloud). Costs more and has no effect on other models. Applies when the next session starts."
         },
         "claudeMirror.permissionMode": {
           "type": "string",
@@ -1118,6 +1122,7 @@
           "enum": [
             "claude-haiku-4-5-20251001",
             "claude-haiku-5-5",
+            "claude-sonnet-5-6",
             "claude-sonnet-5-5",
             "claude-sonnet-5",
             "claude-sonnet-4-6",
@@ -1126,7 +1131,8 @@
           "enumDescriptions": [
             "Haiku 4.5 - fast and cheap, good for quick summaries (recommended)",
             "Haiku 5.5 - newest Haiku, lowest price per token, thinks adaptively (needs Claude Code CLI 2.1.293+)",
-            "Sonnet 5.5 - fastest near-Opus Sonnet, low cost",
+            "Sonnet 5.6 - newest Sonnet, low cost (needs Claude Code CLI 2.1.354+)",
+            "Sonnet 5.5 - previous Sonnet, fast and near-Opus, low cost",
             "Sonnet 5 - previous agentic Sonnet, low cost",
             "Sonnet 4.6 - higher quality analysis, moderate cost",
             "Opus - highest quality, slower and more expensive"
@@ -1144,6 +1150,7 @@
           "enum": [
             "claude-haiku-4-5-20251001",
             "claude-haiku-5-5",
+            "claude-sonnet-5-6",
             "claude-sonnet-5-5",
             "claude-sonnet-5",
             "claude-sonnet-4-6",
@@ -1153,7 +1160,8 @@
           "enumDescriptions": [
             "Haiku 4.5 - fast and cheap",
             "Haiku 5.5 - newest Haiku, lowest price per token (needs Claude Code CLI 2.1.293+)",
-            "Sonnet 5.5 - fastest near-Opus Sonnet, low cost",
+            "Sonnet 5.6 - newest Sonnet, low cost (needs Claude Code CLI 2.1.354+)",
+            "Sonnet 5.5 - previous Sonnet, fast and near-Opus, low cost",
             "Sonnet 5 - previous agentic Sonnet, low cost",
             "Sonnet 4.6 - good balance of quality and speed (recommended)",
             "Sonnet 4.5 - previous generation",
@@ -2081,6 +2089,7 @@
     "test:review-loop": "node --import tsx --test tests/review-loop/reviewLoopPrompts.test.ts",
     "test:spawn-cli": "node --import tsx --test tests/process/spawnCli.test.ts",
     "test:git-env": "node --import tsx --test tests/process/gitConfigEnv.test.ts",
+    "test:git-push-script": "node --import tsx --test tests/scripts/gitPushScript.test.ts",
     "test:usage-limit": "node --import tsx --test tests/process/usageLimitParser.test.ts",
     "test:codex-models": "node --import tsx --test tests/process/codexModelCache.test.ts tests/unit/codexModels.test.ts",
     "test:codex-exec": "node --import tsx --test tests/process/codexExecArgs.test.ts tests/process/codexErrorText.test.ts tests/process/codexExecDemux.test.ts",

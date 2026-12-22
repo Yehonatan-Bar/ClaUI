@@ -2,6 +2,25 @@
   "$comment": "Bundled What's New entries shown after an update (toast + in-panel banner). Add ONE entry per release that ships user-visible features; bug-fix-only releases get no entry and stay silent. 'version' is the EARLIEST extension version allowed to show the entry (vsce publish patch may assign a higher number, that is fine). 'id' must be unique and must never change once shipped. Newest entries can go anywhere in the list; the extension sorts by version.",
   "announcements": [
     {
+      "id": "2026-12-22-opus-sonnet-5-6",
+      "version": "0.1.256",
+      "date": "2026-12-22",
+      "title": "Opus 5.6 and Sonnet 5.6",
+      "titleHe": "Opus 5.6 ו-Sonnet 5.6",
+      "highlights": [
+        "Pick Claude Opus 5.6 or Sonnet 5.6, Anthropic's newest models, from the Model dropdown in the AI chip.",
+        "The Model dropdown now lists only current models: Fable 5.2, Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5.",
+        "Older and limited-availability models, including Mythos, open from More models at the bottom of the same dropdown.",
+        "The new models need Claude Code CLI 2.1.354 or newer (Upgrade CLI button); fast mode does not apply to Opus 5.6."
+      ],
+      "highlightsHe": [
+        "בחרו את Claude Opus 5.6 או Sonnet 5.6, המודלים החדשים של Anthropic, מתפריט המודל בצ'יפ ה-AI.",
+        "תפריט המודל מציג עכשיו רק את המודלים העדכניים: Fable 5.2, Opus 5.6 ו-5.5, Sonnet 5.6 ו-5.5, Haiku 5.5.",
+        "מודלים ותיקים ומודלים בזמינות מוגבלת, כולל Mythos, נפתחים מ-More models בתחתית אותו תפריט.",
+        "המודלים החדשים דורשים Claude Code CLI בגרסה 2.1.354 ומעלה (כפתור Upgrade CLI); מצב מהיר לא חל על Opus 5.6."
+      ]
+    },
+    {
       "id": "2026-12-21-session-connection-card",
       "version": "0.1.255",
       "date": "2026-12-21",

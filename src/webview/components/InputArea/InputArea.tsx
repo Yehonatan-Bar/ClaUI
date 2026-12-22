@@ -2480,6 +2480,7 @@ export const InputArea: React.FC = () => {
                     >
                       <option value="claude-haiku-4-5-20251001">Haiku 4.5</option>
                       <option value="claude-haiku-5-5">Haiku 5.5</option>
+                      <option value="claude-sonnet-5-6">Sonnet 5.6</option>
                       <option value="claude-sonnet-5-5">Sonnet 5.5</option>
                       <option value="claude-sonnet-5">Sonnet 5</option>
                       <option value="claude-sonnet-4-6">Sonnet 4.6</option>

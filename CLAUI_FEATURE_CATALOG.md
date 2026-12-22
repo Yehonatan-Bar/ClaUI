@@ -42,8 +42,8 @@
 ## 3. Model & Provider Selection
 
 **Claude Models:**
-- Supported versions: Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5, Mythos 5.2 and 5.1 (limited availability, Anthropic-verified organizations only), plus legacy versions (Fable 5.1/5, Opus 5/4.8/4.7/4.6, Sonnet 5/4.6/4.5, Haiku 4.5)
-- Model selector dropdown in status bar with friendly labels and live switching
+- Supported versions: Fable 5.2, Opus 5.6, Opus 5.5, Sonnet 5.6, Sonnet 5.5, Haiku 5.5, Mythos 5.2 and 5.1 (limited availability, Anthropic-verified organizations only), plus legacy versions (Fable 5.1/5, Opus 5/4.8/4.7/4.6, Sonnet 5/4.6/4.5, Haiku 4.5)
+- Model selector dropdown in status bar with friendly labels and live switching; it lists the current models directly and keeps Mythos and the legacy versions under a collapsible "More models" row
 - Selection persists to VS Code settings and is restored on startup
 - Changing model during an active session stops and resumes it with the new model
 

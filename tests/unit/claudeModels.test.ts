@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { CLAUDE_MODEL_OPTIONS, getClaudeModelLabel } from '../../src/webview/utils/claudeModelDisplay';
+import {
+  CLAUDE_MODEL_OPTIONS,
+  MAIN_CLAUDE_MODEL_OPTIONS,
+  MORE_CLAUDE_MODEL_OPTIONS,
+  getClaudeModelLabel,
+} from '../../src/webview/utils/claudeModelDisplay';
 import { getModelMaxContext } from '../../src/webview/utils/modelContextLimits';
 import { DEFAULT_PRICES } from '../../server/src/usage/PriceDefaults';
 import { resolvePriceKey } from '../../server/src/usage/CostCalculator';
@@ -207,4 +212,95 @@ test('DEFAULT_PRICES: Sonnet 5.5 resolves to its own $2/$10 row', () => {
   // Same input/output/cache-write price; Sonnet 5.5 reads cache at 5% of input, Sonnet 5 at 10%.
   assert.deepEqual(DEFAULT_PRICES['claude-sonnet-5-5'], { input: 2, output: 10, cacheCreation: 2.5, cacheRead: 0.1 });
   assert.deepEqual(DEFAULT_PRICES['claude-sonnet-5'], { input: 2, output: 10, cacheCreation: 2.5, cacheRead: 0.2 });
+});
+
+test('Model picker: the main list holds only the current models; every other model sits under More models', () => {
+  const mainValues = MAIN_CLAUDE_MODEL_OPTIONS.map((option) => option.value);
+  assert.deepEqual(mainValues, [
+    '',
+    'claude-fable-5-2',
+    'claude-opus-5-6',
+    'claude-opus-5-5',
+    'claude-sonnet-5-6',
+    'claude-sonnet-5-5',
+    'claude-haiku-5-5',
+  ]);
+  const moreValues = MORE_CLAUDE_MODEL_OPTIONS.map((option) => option.value);
+  assert.deepEqual(moreValues, [
+    'claude-mythos-5-2',
+    'claude-mythos-5-1',
+    'claude-mythos-5',
+    'claude-fable-5-1',
+    'claude-fable-5',
+    'claude-opus-5',
+    'claude-opus-4-8',
+    'claude-opus-4-7',
+    'claude-opus-4-6',
+    'claude-sonnet-5',
+    'claude-sonnet-4-6',
+    'claude-sonnet-4-5-20250929',
+    'claude-haiku-4-5-20251001',
+  ]);
+  // The two lists split CLAUDE_MODEL_OPTIONS exactly: nothing lost, nothing listed twice.
+  assert.equal(mainValues.length + moreValues.length, CLAUDE_MODEL_OPTIONS.length);
+  assert.equal(new Set([...mainValues, ...moreValues]).size, CLAUDE_MODEL_OPTIONS.length);
+});
+
+test('CLAUDE_MODEL_OPTIONS: Opus 5.6 and Sonnet 5.6 lead their families', () => {
+  const values = CLAUDE_MODEL_OPTIONS.map((option) => option.value);
+  assert.equal(values[values.indexOf('claude-opus-5-6') + 1], 'claude-opus-5-5');
+  assert.equal(values[values.indexOf('claude-sonnet-5-6') + 1], 'claude-sonnet-5-5');
+});
+
+test('getClaudeModelLabel: Opus 5.6 and Sonnet 5.6 are not shadowed by the shorter 5 ids', () => {
+  assert.equal(getClaudeModelLabel('claude-opus-5-6'), 'Opus 5.6');
+  assert.equal(getClaudeModelLabel('claude-opus-5-6-20261221'), 'Opus 5.6');
+  assert.equal(getClaudeModelLabel('claude-sonnet-5-6'), 'Sonnet 5.6');
+  assert.equal(getClaudeModelLabel('claude-sonnet-5-6-20261221'), 'Sonnet 5.6');
+  assert.equal(getClaudeModelLabel('claude-opus-5'), 'Opus 5');
+  assert.equal(getClaudeModelLabel('claude-sonnet-5'), 'Sonnet 5');
+});
+
+test('getModelMaxContext: Opus 5.6 and Sonnet 5.6 have a 1M-token window', () => {
+  assert.equal(getModelMaxContext('claude-opus-5-6'), 1_000_000);
+  assert.equal(getModelMaxContext('claude-sonnet-5-6'), 1_000_000);
+});
+
+test('DEFAULT_PRICES: Opus 5.6 and Sonnet 5.6 resolve to their own rows, priced like 5.5', () => {
+  assert.equal(resolvePriceKey('claude-opus-5-6', DEFAULT_PRICES), 'claude-opus-5-6');
+  assert.equal(resolvePriceKey('claude-opus-5-6-20261221', DEFAULT_PRICES), 'claude-opus-5-6');
+  assert.equal(resolvePriceKey('claude-sonnet-5-6', DEFAULT_PRICES), 'claude-sonnet-5-6');
+  assert.equal(resolvePriceKey('claude-sonnet-5-6-20261221', DEFAULT_PRICES), 'claude-sonnet-5-6');
+  // Official prices: Opus $4/$20, cache write $5, cache read $0.20; Sonnet $2/$10, $2.50, $0.10.
+  assert.deepEqual(DEFAULT_PRICES['claude-opus-5-6'], { input: 4, output: 20, cacheCreation: 5, cacheRead: 0.2 });
+  assert.deepEqual(DEFAULT_PRICES['claude-sonnet-5-6'], { input: 2, output: 10, cacheCreation: 2.5, cacheRead: 0.1 });
+});
+
+test('DeveloperUsageReporter: Opus 5.6 and Sonnet 5.6 turns are priced at their own rates', () => {
+  const makeReporter = () => {
+    const storedState = new Map<string, unknown>();
+    const fakeGlobalState = {
+      get: (key: string) => storedState.get(key),
+      update: async (key: string, value: unknown) => { storedState.set(key, value); },
+      keys: () => [...storedState.keys()],
+    };
+    const fakeSecrets = { get: async () => undefined, store: async () => undefined, delete: async () => undefined, onDidChange: () => ({ dispose() {} }) };
+    const fakeConfig = { get: (_key: string, defaultValue?: unknown) => defaultValue };
+    return new DeveloperUsageReporter(
+      fakeGlobalState as never, fakeSecrets as never, () => fakeConfig as never, 'test-machine', () => undefined,
+    );
+  };
+  const turnCounts = { inputTokens: 1_000, outputTokens: 2_000, cacheCreationTokens: 10_000, cacheReadTokens: 50_000 };
+
+  const opusReporter = makeReporter();
+  opusReporter.recordTurn({ ...turnCounts, model: 'claude-opus-5-6' });
+  // 1K x $4 + 2K x $20 + 10K x $5 + 50K x $0.20 (per 1M) = $0.104 (Opus 5 would give $0.1425)
+  assert.ok(Math.abs(opusReporter.getMyUsageSnapshot().estimatedCostUsd - 0.104) < 1e-12);
+  opusReporter.dispose();
+
+  const sonnetReporter = makeReporter();
+  sonnetReporter.recordTurn({ ...turnCounts, model: 'claude-sonnet-5-6' });
+  // 1K x $2 + 2K x $10 + 10K x $2.50 + 50K x $0.10 (per 1M) = $0.052 (Sonnet 5 would give $0.057)
+  assert.ok(Math.abs(sonnetReporter.getMyUsageSnapshot().estimatedCostUsd - 0.052) < 1e-12);
+  sonnetReporter.dispose();
 });

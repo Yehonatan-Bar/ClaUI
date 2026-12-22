@@ -121,9 +121,9 @@ Windows: `today`, `7d`, `30d` (default), `quarter`. Always bucketed by server-re
 
 | Model | input | output | cacheCreation (5-min) | cacheRead |
 |---|---|---|---|---|
-| claude-opus-5-5 | 4.00 | 20.00 | 5.00 | 0.20 |
+| claude-opus-5-6 / claude-opus-5-5 | 4.00 | 20.00 | 5.00 | 0.20 |
 | claude-opus-5 / 4-8 / 4-7 / 4-6 / 4-5 | 5.00 | 25.00 | 6.25 | 0.50 |
-| claude-sonnet-5-5 | 2.00 | 10.00 | 2.50 | 0.10 |
+| claude-sonnet-5-6 / claude-sonnet-5-5 | 2.00 | 10.00 | 2.50 | 0.10 |
 | claude-sonnet-5 | 2.00 | 10.00 | 2.50 | 0.20 |
 | claude-sonnet-4-6 / 4-5 | 3.00 | 15.00 | 3.75 | 0.30 |
 | claude-haiku-5-5 | 0.10 | 0.50 | 0.125 | 0.01 |
@@ -133,7 +133,7 @@ Windows: `today`, `7d`, `30d` (default), `quarter`. Always bucketed by server-re
 | claude-fable-5-1 / claude-mythos-5-1 | 10.00 | 50.00 | 12.50 | 0.25 |
 | claude-fable-5 / claude-mythos-5 | 10.00 | 50.00 | 12.50 | 1.00 |
 
-Each model id has its own row; models that share a price share a table line here. Mythos models (limited availability) cost the same as the Fable model of the same version and fall in the `fable` category (`modelCategory()` in `UsageAggregator.ts`). cacheCreation = input x 1.25 (5-min TTL, Claude Code default); cacheRead = input x 0.1, except Fable / Mythos 5.2 and 5.1 (input x 0.025) and claude-opus-5-5 and claude-sonnet-5-5 (input x 0.05). Fast mode's price premium (for example Fable 5.2 and Mythos 5.2 at $16/$80) is not modeled.
+Each model id has its own row; models that share a price share a table line here. Mythos models (limited availability) cost the same as the Fable model of the same version and fall in the `fable` category (`modelCategory()` in `UsageAggregator.ts`). cacheCreation = input x 1.25 (5-min TTL, Claude Code default); cacheRead = input x 0.1, except Fable / Mythos 5.2 and 5.1 (input x 0.025) and Opus 5.6 / 5.5 and Sonnet 5.6 / 5.5 (input x 0.05). Fast mode's price premium (for example Fable 5.2 and Mythos 5.2 at $16/$80) is not modeled.
 
 Claude Haiku 5.5 is priced by prompt length per request (over 100K prompt tokens, every token type costs 5x). The client records each turn under `claude-haiku-5-5`, or under `claude-haiku-5-5-over-100k` when the turn's largest request prompt (input + cache write + cache read) is over 100K (`pricedUsageModelKey()` in `src/extension/usage/promptLengthPriceTiers.ts`, fed by `MessageHandler.turnMaxRequestPromptTokens`). The dashboard therefore lists the two tiers as separate model rows, both in the `haiku` category. Only a turn that crosses 100K midway is approximated (priced entirely at the higher row). A server that has not been upgraded yet prices `claude-haiku-5-5-over-100k` through the longest prefix as the base `claude-haiku-5-5` row if it has one, or as `unknown` (surfaced as unpriced tokens) if it does not. Currency defaults to USD; a configurable `exchangeRate` allows a different display currency without hardcoding one.
 

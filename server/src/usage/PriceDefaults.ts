@@ -11,19 +11,22 @@ import { CostConfig, PriceRow } from './types';
  * also merged into an existing saved prices.json on startup (UsageStore.loadConfig).
  */
 export const DEFAULT_PRICES: Record<string, PriceRow> = {
-  // Opus 5.5 (released 2026-09-22) is priced ~20% below Opus 5: $4/$20 input/output,
-  // cache write $5 (input x 1.25), cache read $0.20 (5% of input, not the 10% other
-  // rows use). It needs its own row so the longest-prefix price resolver does not
-  // fall back to the pricier 'claude-opus-5' key.
+  // Opus 5.6 (released 2026-12-21) and Opus 5.5 (released 2026-09-22) are priced
+  // ~20% below Opus 5: $4/$20 input/output, cache write $5 (input x 1.25), cache read
+  // $0.20 (5% of input, not the 10% other rows use). Each needs its own row so the
+  // longest-prefix price resolver does not fall back to the pricier 'claude-opus-5' key.
+  'claude-opus-5-6':   { input: 4.0,  output: 20.0, cacheCreation: 5.0,   cacheRead: 0.2 },
   'claude-opus-5-5':   { input: 4.0,  output: 20.0, cacheCreation: 5.0,   cacheRead: 0.2 },
   'claude-opus-5':     { input: 5.0,  output: 25.0, cacheCreation: 6.25,  cacheRead: 0.5 },
   'claude-opus-4-8':   { input: 5.0,  output: 25.0, cacheCreation: 6.25,  cacheRead: 0.5 },
   'claude-opus-4-7':   { input: 5.0,  output: 25.0, cacheCreation: 6.25,  cacheRead: 0.5 },
   'claude-opus-4-6':   { input: 5.0,  output: 25.0, cacheCreation: 6.25,  cacheRead: 0.5 },
   'claude-opus-4-5':   { input: 5.0,  output: 25.0, cacheCreation: 6.25,  cacheRead: 0.5 },
-  // Sonnet 5.5 (released 2026-09-28) keeps Sonnet 5's input/output/cache-write prices
-  // but reads cache at $0.10 (5% of input, Sonnet 5 pays $0.20). Its own row keeps the
-  // longest-prefix resolver from pricing it through the 'claude-sonnet-5' key.
+  // Sonnet 5.6 (released 2026-12-21) and Sonnet 5.5 (released 2026-09-28) keep Sonnet
+  // 5's input/output/cache-write prices but read cache at $0.10 (5% of input, Sonnet 5
+  // pays $0.20). Their own rows keep the longest-prefix resolver from pricing them
+  // through the 'claude-sonnet-5' key.
+  'claude-sonnet-5-6': { input: 2.0,  output: 10.0, cacheCreation: 2.5,   cacheRead: 0.1 },
   'claude-sonnet-5-5': { input: 2.0,  output: 10.0, cacheCreation: 2.5,   cacheRead: 0.1 },
   // Sonnet 5's $2/$10 launch price became its standard price (the planned rise to
   // $3/$15 on 2026-09-01 was cancelled).
