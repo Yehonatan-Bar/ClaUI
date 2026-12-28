@@ -692,6 +692,16 @@ export const HELP_ENTRIES: HelpEntry[] = [
       'לחיצה אחת משתפת את סשן ה-Claude של הלשונית הזו עם אפליקציית Claude בטלפון (לשונית Code) ועם claude.ai/code: אותה שיחה ממשיכה שם, הודעות מהטלפון מופיעות כאן, והקוד ממשיך לרוץ על המחשב הזה. בפעם הראשונה VS Code מבקש אישור. נקודה ירוקה = מחובר; לחיצה על האייקון מציגה את קישור הסשן (פתיחה / העתקה) או כיבוי. השיתוף שורד החלפת מודל, ביטול והפעלה מחדש ומתחבר שוב לאותו סשן מרוחק; לשונית משותפת לא נכנסת לשינה. ללשוניות Claude בלבד; דורש התחברות לחשבון claude.ai (Pro, Max, Team או Enterprise), לא מפתח API.',
   },
   {
+    id: 'statusbar-sleep',
+    section: 'statusbar',
+    name: 'Sleep (moon icon)',
+    tooltip: "Sleep: free this session's CPU and RAM now. Your tabs stay in view; click again to wake.",
+    detailEn:
+      "One click puts this tab to sleep right away instead of waiting for the automatic idle timer: the Claude process and its MCP servers are stopped. The chat and the tab list stay on screen and the moon lights up; once you move to another tab, the sleeping chat view is unloaded too. The tab stays in the tab list marked (sleeping), with the same session. Wake it by clicking the moon again, typing a message, or coming back to the tab; it takes a few seconds. An unsent draft is not kept once the view is unloaded. Greyed out while Claude is answering. Not available in Codex tabs or while Remote Control is on.",
+    detailHe:
+      'לחיצה אחת מרדימה את הלשונית מיד, בלי לחכות לטיימר האוטומטי: תהליך ה-Claude ושרתי ה-MCP שלו נעצרים. הצ\'אט ורשימת הלשוניות נשארים על המסך והירח נדלק; אחרי מעבר ללשונית אחרת נפרקת גם תצוגת הצ\'אט הישן. הלשונית נשארת ברשימה עם הסימון (sleeping) ועם אותו סשן. מעירים בלחיצה נוספת על הירח, בהקלדת הודעה או בחזרה ללשונית; זה לוקח כמה שניות. טיוטה שלא נשלחה לא נשמרת אחרי פירוק התצוגה. הכפתור אפור בזמן ש-Claude עונה. לא זמין בלשוניות Codex או כשה-Remote Control פעיל.',
+  },
+  {
     id: 'statusbar-session-clock',
     section: 'statusbar',
     name: 'Session clock',

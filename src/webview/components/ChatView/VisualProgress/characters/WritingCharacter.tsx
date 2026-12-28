@@ -9,7 +9,8 @@ const WritingCharacter: React.FC<{ color: string }> = ({ color }) => (
         50% { transform: translate(12px, 0); }
         75% { transform: translate(6px, -1px); }
       }
-      .vpm-writing-hand { animation: vpm-write-hand 1.8s ease-in-out infinite; }
+      /* Animation budget (global.css): under one minute, never infinite. */
+      .vpm-writing-hand { animation: vpm-write-hand 1.8s ease-in-out 31; }
     `}</style>
     {/* Head */}
     <circle cx="45" cy="28" r="16" stroke={color} strokeWidth="2.5" fill="none" />

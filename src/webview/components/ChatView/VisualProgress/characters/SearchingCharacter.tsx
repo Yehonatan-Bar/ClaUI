@@ -8,7 +8,8 @@ const SearchingCharacter: React.FC<{ color: string }> = ({ color }) => (
         33% { transform: translate(8px, -3px); }
         66% { transform: translate(-4px, 3px); }
       }
-      .vpm-magnifier { animation: vpm-magnify 2.2s ease-in-out infinite; }
+      /* Animation budget (global.css): under one minute, never infinite. */
+      .vpm-magnifier { animation: vpm-magnify 2.2s ease-in-out 25; }
     `}</style>
     {/* Head */}
     <circle cx="50" cy="30" r="16" stroke={color} strokeWidth="2.5" fill="none" />

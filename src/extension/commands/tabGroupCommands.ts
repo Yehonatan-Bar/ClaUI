@@ -110,21 +110,46 @@ export function registerTabGroupCommands(
       log(`[Hibernation] manual light hibernate: ${tab.id}`);
     }),
 
-    // Deep hibernation: tear down the CLI AND the webview content; the tab
-    // stays in the tab bar as a sleeping placeholder. Click it to wake.
+    // Deep hibernation: tear down the CLI now AND the webview content once the
+    // tab is off screen (sleepTabNow); the tab stays in the tab bar as a
+    // sleeping placeholder. Click it to wake.
     vscode.commands.registerCommand('claudeMirror.hibernateTabDeep', () => {
       const tab = tabManager.getActiveTab();
       if (!tab) {
         void vscode.window.showInformationMessage('No active ClaUi tab to hibernate.');
         return;
       }
-      if (!tabManager.deepHibernateTab(tab.id)) {
+      const level = tabManager.sleepTabNow(tab.id);
+      if (!level) {
         void vscode.window.showInformationMessage(
-          'This tab cannot deep-hibernate right now (busy, no session yet, or a search/multi-participant tab).',
+          'This tab cannot deep-hibernate right now (busy, no running session, or not a Claude tab).',
         );
         return;
       }
-      log(`[Hibernation] manual deep hibernate: ${tab.id}`);
+      log(`[Hibernation] manual deep hibernate: ${tab.id} (now: ${level})`);
+    }),
+
+    // One-click "Sleep" button in the chat status bar (internal, takes the tab
+    // id of the tab whose button was clicked). On screen: CLI stops now, the
+    // webview content is unloaded once the user moves to another tab.
+    vscode.commands.registerCommand('claudeMirror.tabs.sleep', (tabId: string) => {
+      const tab = typeof tabId === 'string' ? tabManager.getTabById(tabId) : null;
+      if (!tab) {
+        return;
+      }
+      const level = tabManager.sleepTabNow(tab.id);
+      if (level) {
+        log(`[Hibernation] sleep button: ${level} hibernate ${tab.id}`);
+        return;
+      }
+      // Same duck-typed busy probe the hibernation sweep uses.
+      const isBusy = (tab as { isBusyState?: () => boolean }).isBusyState?.() ?? false;
+      log(`[Hibernation] sleep button: tab ${tab.id} cannot sleep now (busy=${isBusy})`);
+      void vscode.window.showInformationMessage(
+        isBusy
+          ? 'Claude is still working in this tab. Wait for the reply (or stop it), then click Sleep again.'
+          : 'This tab cannot sleep right now (no running session, a review loop or side chat is running, or Remote Control is on).',
+      );
     }),
 
     vscode.commands.registerCommand('claudeMirror.tabs.reorder', (tabIds: string[]) => {

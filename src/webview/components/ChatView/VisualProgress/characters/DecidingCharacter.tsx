@@ -7,9 +7,10 @@ const DecidingCharacter: React.FC<{ color: string }> = ({ color }) => (
         0%, 100% { opacity: 0.3; transform: translateY(0); }
         50% { opacity: 0.8; transform: translateY(-3px); }
       }
-      .vpm-bubble-1 { animation: vpm-think-bubble 2s ease-in-out infinite; }
-      .vpm-bubble-2 { animation: vpm-think-bubble 2s ease-in-out 0.4s infinite; }
-      .vpm-bubble-3 { animation: vpm-think-bubble 2s ease-in-out 0.8s infinite; }
+      /* Animation budget (global.css): under one minute, never infinite. */
+      .vpm-bubble-1 { animation: vpm-think-bubble 2s ease-in-out 28; }
+      .vpm-bubble-2 { animation: vpm-think-bubble 2s ease-in-out 0.4s 28; }
+      .vpm-bubble-3 { animation: vpm-think-bubble 2s ease-in-out 0.8s 28; }
     `}</style>
     {/* Head */}
     <circle cx="55" cy="45" r="16" stroke={color} strokeWidth="2.5" fill="none" />

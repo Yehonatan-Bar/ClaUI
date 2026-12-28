@@ -12,7 +12,7 @@ A crash falls into the silent path when **all** of these are true:
 
 1. `info.code !== 0 && info.code !== null` (genuine crash, not a graceful exit).
 2. Not `cancelledByUser` (user-cancel auto-resume already exists; that path is left unchanged).
-3. Not `suppressNextExit` (deliberate stop+restart, e.g. edit-and-resend).
+3. Not `suppressNextExit` (deliberate stop+restart, e.g. edit-and-resend) and not `info.superseded` (the late exit of a CLI process that a newer one already replaced, e.g. after two quick model switches).
 4. Not `claudeCliMissingDetected` / `happyAuthDetected` (install / auth guidance must surface).
 5. Not `claudeCliIncompatibleDetected` (the CLI native binary can't run on this machine's CPU architecture; retrying an un-loadable binary would loop forever, so reinstall guidance must surface instead).
 6. Not `resumeTargetMissingDetected` (CLI rejected our `--resume <sid>` because the session JSONL no longer exists on disk; retrying would loop forever).

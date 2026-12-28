@@ -2134,6 +2134,12 @@
    ]
   },
   {
+   "type": "sleepThisTab",
+   "interface": "SleepThisTabRequest",
+   "fields": [],
+   "doc": "One-click \"Sleep\" button in the status bar: put the tab that sent this message to sleep now (CLI stopped at once; the webview content is unloaded once the tab is no longer on screen). No tabId: the receiving SessionTab hibernates itself."
+  },
+  {
    "type": "startBtwSession",
    "interface": "StartBtwSessionRequest",
    "fields": [

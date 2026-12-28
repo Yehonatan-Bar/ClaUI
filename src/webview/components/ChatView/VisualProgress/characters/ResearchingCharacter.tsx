@@ -7,7 +7,8 @@ const ResearchingCharacter: React.FC<{ color: string }> = ({ color }) => (
         0% { stroke-dashoffset: 0; }
         100% { stroke-dashoffset: 80; }
       }
-      .vpm-globe-line { animation: vpm-globe-spin 4s linear infinite; stroke-dasharray: 8 4; }
+      /* Animation budget (global.css): under one minute, never infinite. */
+      .vpm-globe-line { animation: vpm-globe-spin 4s linear 14; stroke-dasharray: 8 4; }
     `}</style>
     {/* Head */}
     <circle cx="40" cy="32" r="16" stroke={color} strokeWidth="2.5" fill="none" />

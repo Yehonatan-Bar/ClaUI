@@ -31,7 +31,8 @@ export const CurrentStateLayer: React.FC<CurrentStateLayerProps> = React.memo(({
               strokeWidth={1.5}
               opacity={0}
               style={{
-                animation: `ripple-ring 2.5s ease-out ${i * 0.8}s infinite`,
+                // Animation budget (global.css): 21 x 2.5s = 52.5s plus up to 1.6s of delay.
+                animation: `ripple-ring 2.5s ease-out ${i * 0.8}s 21`,
               }}
             />
           ))}
@@ -116,7 +117,8 @@ export const CurrentStateLayer: React.FC<CurrentStateLayerProps> = React.memo(({
                 filter="url(#glow-attention)"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: [0.3, 0.7, 0.3] }}
-                transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+                // Animation budget (global.css): 28 plays x 2s = 56s, then the ring rests.
+                transition={{ duration: 2, repeat: 27, ease: 'easeInOut' }}
               />
               <motion.circle
                 cx={pos.x}
@@ -127,7 +129,7 @@ export const CurrentStateLayer: React.FC<CurrentStateLayerProps> = React.memo(({
                 strokeWidth={1}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: [0, 0.3, 0] }}
-                transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }}
+                transition={{ duration: 2, repeat: 27, ease: 'easeInOut', delay: 0.5 }}
               />
             </g>
           );

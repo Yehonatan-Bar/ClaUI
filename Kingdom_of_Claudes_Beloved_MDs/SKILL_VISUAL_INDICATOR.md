@@ -21,8 +21,9 @@ Animated magenta pills appear above the input toolbar (above the Clear, attachme
 - **File**: `src/webview/components/InputArea/InputArea.tsx`
 - **Container**: `.skill-pills-row` -- flex row with wrap, gap 6px, padding 4px 8px
 - **Pill class**: `.skill-pill` -- inline-flex pill with translucent magenta background, 1px magenta border, border-radius 12px, max-width 160px (truncates with ellipsis)
-- **Glowing dot**: `.skill-pill-dot` -- 6px magenta circle with `box-shadow` glow, animated via `skill-dot-glow` keyframes (2s infinite ease-in-out, shadow pulses between 4px and 8px spread)
-- **Border animation**: `skill-pill-pulse` keyframes (2s infinite, border-color oscillates between 35% and 70% opacity)
+- **Glowing dot**: `.skill-pill-dot` -- 6px magenta circle with `box-shadow` glow, animated via `skill-dot-glow` keyframes (2s ease-in-out x 28, shadow pulses between 4px and 8px spread)
+- **Border animation**: `skill-pill-pulse` keyframes (2s x 28, border-color oscillates between 35% and 70% opacity)
+- **Animation budget**: both animations play for 56 seconds after a pill appears, then the pill stays as a static magenta pill with a glowing dot (`WEBVIEW_ANIMATION_BUDGET.md`)
 - **Content**: Each pill displays a skill name from `sessionSkills` array in Zustand store
 - **Tooltip**: `data-tooltip="Skill: {name}"`
 - **Lifecycle**:
@@ -92,8 +93,8 @@ All styles in `src/webview/styles/global.css`.
 
 | Keyframe | Duration | Effect |
 |----------|----------|--------|
-| `skill-pill-pulse` | 2s infinite | Border color oscillates (35% -> 70% -> 35% opacity) |
-| `skill-dot-glow` | 2s infinite | Box-shadow spread pulses (4px -> 8px -> 4px) |
+| `skill-pill-pulse` | 2s x 28 (56s) | Border color oscillates (35% -> 70% -> 35% opacity) |
+| `skill-dot-glow` | 2s x 28 (56s) | Box-shadow spread pulses (4px -> 8px -> 4px) |
 
 ### RTL Support
 

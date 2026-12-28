@@ -30,7 +30,7 @@ Vertical 24px strip rendered alongside the message list (right side). Each turn 
 - **Drag**: mousedown on icon starts tracking; mousemove updates position; mouseup saves to localStorage. Uses `useRef` for drag state (avoids re-renders during drag).
 - **Click popover**: Shows the weather symbol, label, and a human-readable description of what the current mood means. Closes on outside click.
 - **8 moods**: clear, partly-sunny, cloudy, rainy, thunderstorm, rainbow, night, snowflake
-- **Pulse animation**: CSS keyframe with configurable speed (slow/normal/fast)
+- **Pulse animation**: CSS keyframe with configurable speed (slow/normal/fast). It plays for 56 seconds after the mood (and so the pulse rate) changes, then rests until the next change (`WEBVIEW_ANIMATION_BUDGET.md`)
 - **Mood algorithm** (in `calculateWeather()` in `store.ts`) - composite of 4 dimensions:
   1. **Error pressure** (30%): errors in last 5 turns / total recent turns
   2. **Cost velocity** (25%): recent per-turn cost vs session average (0 at normal, 1 at 3x)

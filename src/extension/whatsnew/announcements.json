@@ -2,6 +2,23 @@
   "$comment": "Bundled What's New entries shown after an update (toast + in-panel banner). Add ONE entry per release that ships user-visible features; bug-fix-only releases get no entry and stay silent. 'version' is the EARLIEST extension version allowed to show the entry (vsce publish patch may assign a higher number, that is fine). 'id' must be unique and must never change once shipped. Newest entries can go anywhere in the list; the extension sorts by version.",
   "announcements": [
     {
+      "id": "2026-12-23-sleep-button",
+      "version": "0.1.257",
+      "date": "2026-12-23",
+      "title": "One-click Sleep button",
+      "titleHe": "כפתור שינה בלחיצה אחת",
+      "highlights": [
+        "Click the new moon icon in the status bar to put this session to sleep right away and free its CPU and RAM.",
+        "The chat and your other tabs stay in view. Wake it with the same button, by typing, or by coming back to the tab.",
+        "The button is greyed out while Claude is answering. Long-idle tabs still fall asleep on their own after the idle timer."
+      ],
+      "highlightsHe": [
+        "לחצו על סמל הירח החדש בשורת הסטטוס כדי להרדים את הסשן מיד ולפנות את המעבד והזיכרון שלו.",
+        "הצ'אט ושאר הלשוניות נשארים גלויים. מעירים באותו כפתור, בהקלדה, או בחזרה ללשונית.",
+        "הכפתור אפור בזמן ש-Claude עונה. לשוניות שלא נגעו בהן זמן רב עדיין נרדמות לבד אחרי טיימר חוסר הפעילות."
+      ]
+    },
+    {
       "id": "2026-12-22-opus-sonnet-5-6",
       "version": "0.1.256",
       "date": "2026-12-22",

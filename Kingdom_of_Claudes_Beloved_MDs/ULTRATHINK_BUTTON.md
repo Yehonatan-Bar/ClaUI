@@ -147,14 +147,21 @@ The word "ultrathink" is highlighted with an animated rainbow glow effect wherev
 |----------|--------|
 | `background: linear-gradient(90deg, ...)` with `background-size: 300%` | Rainbow color gradient that scrolls |
 | `background-clip: text` + `-webkit-text-fill-color: transparent` | Colors applied to text only |
-| `animation: utGlowShift 3s linear infinite` | Continuous color cycling |
+| `animation: utGlowShift 3s linear 19` | Color cycling for 57 seconds, then a static rainbow word |
 | `::before` pseudo-element | Blurred gradient halo behind text |
 | `::after` pseudo-element | Animated sparkle particles via `box-shadow` |
 | `font-weight: 800` | Bold emphasis |
 
+Each occurrence gets one of six color variants at random (`ut-glow-v1` .. `ut-glow-v6`).
+
 Keyframes:
-- `utGlowShift` - Shifts `background-position` from 0% to 300% for continuous color flow
-- `utSparkleParticles` - Animates box-shadow dots that fade in/out around the text
+- `utGlowShift` - Shifts `background-position` from 0% to 300% for the color flow
+- `utSparkle1` .. `utSparkle6` - One per variant: box-shadow dots that fade in/out around the text
+
+### Animation budget
+
+The glow is decorative, so it follows the webview animation budget: every animation of the word has a finite iteration count and ends in under one minute, and a word inside a message older than one minute (`.message-settled`) is static from the first paint. A chat with many "ultrathink" prompts therefore costs nothing while idle.
+> Detail: `Kingdom_of_Claudes_Beloved_MDs/WEBVIEW_ANIMATION_BUDGET.md`
 
 ## Related Components
 

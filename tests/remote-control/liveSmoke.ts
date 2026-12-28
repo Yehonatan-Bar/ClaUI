@@ -155,6 +155,36 @@ async function runChecks(
   const woke = await call('wake_tab', { tabId, timeoutSec: 60 }, 90);
   check(woke.woke === true, 'wake_tab', woke);
 
+  // Sleeping an on-screen tab must not unload its webview: the vertical tab rail
+  // lives there, so every other tab would disappear with it. It unloads once hidden.
+  const waitForSleep = async (light: boolean, deep: boolean): Promise<{ light: boolean; deep: boolean }> => {
+    let state = (await call('get_tab', { tabId })).hibernated;
+    for (let i = 0; i < 60 && (state.light !== light || state.deep !== deep); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      state = (await call('get_tab', { tabId })).hibernated;
+    }
+    return state;
+  };
+  await call('focus_tab', { tabId });
+  await call('dispatch_ui_action', { tabId, action: { type: 'sleepThisTab' } });
+  let sleepState = await waitForSleep(true, false);
+  check(sleepState.light && !sleepState.deep, 'Sleep button: on-screen tab keeps its chat and tab rail', sleepState);
+  await call('focus_tab', { tabId });
+  sleepState = await waitForSleep(false, false);
+  check(!sleepState.light && !sleepState.deep, 'clicking the active sleeping tab wakes it', sleepState);
+
+  const sleptDeep = await call('hibernate_tab', { tabId, deep: true });
+  check(sleptDeep.hibernated === 'light' && sleptDeep.note, 'hibernate_tab deep: on-screen tab goes light first', sleptDeep);
+  const otherTabId = (await call('create_tab', { provider: 'claude', name: 'RC smoke other' })).tabId as string;
+  sleepState = await waitForSleep(true, true);
+  check(sleepState.deep, 'sleeping tab unloads once another tab hides it', sleepState);
+  await call('focus_tab', { tabId });
+  sleepState = await waitForSleep(false, false);
+  check(!sleepState.light && !sleepState.deep, 'coming back to the sleeping tab wakes it', sleepState);
+  const afterWake = await call('send_message', { tabId, text: 'Reply with exactly PONG3.', timeoutSec: 180 }, 240);
+  check(afterWake.status === 'completed' && /PONG3/.test(afterWake.response), 'session continues after sleep and wake', afterWake);
+  await call('close_tab', { tabId: otherTabId });
+
   // --- stdio launcher ----------------------------------------------------------
   const launcher = path.join(os.homedir(), '.claui', 'remote-control', 'bin', 'claui-mcp.js');
   check(fs.existsSync(launcher), 'stable launcher installed', launcher);

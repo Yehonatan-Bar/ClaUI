@@ -233,6 +233,12 @@ All commands are registered under the `claudeMirror.*` namespace in `package.jso
 - **EN:** Closes the specified ClaUi tab and disposes its session resources.
 - **HE:** סוגר את לשונית ClaUi שצוינה ומשחרר את משאבי הסשן שלה.
 
+### `claudeMirror.tabs.sleep` — "ClaUi: Put Tab to Sleep" (internal, hidden from the palette)
+- **Tooltip:** Put a tab to sleep now
+- **EN:** Backs the status-bar Sleep button: stops the given tab's CLI now and unloads its webview once the tab is off screen, and explains in a notification when the tab cannot sleep. The palette equivalents for the active tab are `ClaUi: Hibernate Tab` and `ClaUi: Deep Hibernate Tab`.
+- **HE:** עומד מאחורי כפתור ה-Sleep בשורת המצב: עוצר מיד את תהליך ה-CLI של הלשונית שצוינה, מפרק את התצוגה שלה רק כשהיא כבר לא על המסך, ומסביר בהודעה כשהלשונית לא יכולה להירדם. המקבילות ב-Command Palette ללשונית הפעילה הן `ClaUi: Hibernate Tab` ו-`ClaUi: Deep Hibernate Tab`.
+- > Detail: `Kingdom_of_Claudes_Beloved_MDs/TAB_HIBERNATION.md`
+
 ### `claudeMirror.tabs.reorder` — "ClaUi: Reorder Tabs"
 - **Tooltip:** Reorder tabs
 - **EN:** Applies a new ordering to ClaUi tabs (backs the drag-to-reorder rail).
@@ -355,6 +361,7 @@ All commands are registered under the `claudeMirror.*` namespace in `package.jso
 | Usage ↻ | Refresh | Refresh usage data. | רענן את נתוני השימוש. |
 | Show/Hide strip | Show/Hide context strip | Toggle the context-usage strip above the input. | הפעל/כבה את פס ניצול-ההקשר מעל הקלט. |
 | Remote Control (lime icon) | Remote Control: continue THIS chat from your phone or claude.ai/code | One click shares this tab's Claude session with the Claude app (Code tab) and claude.ai/code: the same conversation continues there and phone messages appear here. Green dot = live; click for the link (Open / Copy) or Turn off. Survives restarts; shared tabs never hibernate. Claude tabs only; needs a claude.ai login. | לחיצה אחת משתפת את סשן ה-Claude של הלשונית עם אפליקציית Claude (לשונית Code) ו-claude.ai/code: אותה שיחה ממשיכה שם והודעות מהטלפון מופיעות כאן. נקודה ירוקה = מחובר; לחיצה מציגה קישור (פתיחה / העתקה) או כיבוי. שורד הפעלות מחדש; לשונית משותפת לא נכנסת לשינה. ללשוניות Claude בלבד; דורש חשבון claude.ai. |
+| Sleep (moon icon) | Sleep: free this session's CPU and RAM now. Your tabs stay in view; click again to wake. | One click puts this tab to sleep at once: the Claude process and its MCP servers stop. The chat and tab list stay on screen; the chat view is unloaded once you move to another tab. Wake it with the same button (filled moon), by typing, or by coming back to the tab. Greyed out while Claude is answering; hidden in Codex and multi-participant tabs. | לחיצה אחת מרדימה את הלשונית מיד: תהליך ה-Claude ושרתי ה-MCP שלו נעצרים. הצ'אט ורשימת הלשוניות נשארים על המסך; תצוגת הצ'אט נפרקת רק אחרי מעבר ללשונית אחרת. מעירים באותו כפתור (ירח מלא), בהקלדה או בחזרה ללשונית. אפור בזמן ש-Claude עונה; מוסתר בלשוניות Codex וריבוי-משתתפים. |
 | Session clock | Claude active processing time… | Live timer of active processing since first prompt. | טיימר חי של זמן עיבוד פעיל מאז הפקודה הראשונה. |
 | MCP chip | Open MCP inventory | Open the MCP servers panel. | פתח את פאנל שרתי ה-MCP. |
 | Send capsule manually | Copy capsule prompt for manual send | (Handoff fallback) copy the context capsule to send by hand. | (גיבוי handoff) העתק את קפסולת ההקשר לשליחה ידנית. |

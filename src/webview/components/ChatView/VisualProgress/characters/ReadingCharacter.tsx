@@ -15,9 +15,10 @@ const ReadingCharacter: React.FC<{ color: string }> = ({ color }) => (
         0%, 100% { cx: 60px; }
         50% { cx: 55px; }
       }
-      .vpm-page { animation: vpm-page-turn 2.5s ease-in-out infinite; transform-origin: 65px 75px; }
-      .vpm-eye-l { animation: vpm-eye-scan-l 2s ease-in-out infinite; }
-      .vpm-eye-r { animation: vpm-eye-scan-r 2s ease-in-out infinite; }
+      /* Animation budget (global.css): under one minute, never infinite. */
+      .vpm-page { animation: vpm-page-turn 2.5s ease-in-out 22; transform-origin: 65px 75px; }
+      .vpm-eye-l { animation: vpm-eye-scan-l 2s ease-in-out 28; }
+      .vpm-eye-r { animation: vpm-eye-scan-r 2s ease-in-out 28; }
     `}</style>
     {/* Body */}
     <circle cx="55" cy="35" r="18" stroke={color} strokeWidth="2.5" fill="none" />

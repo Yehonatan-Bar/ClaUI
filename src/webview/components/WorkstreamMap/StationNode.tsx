@@ -151,7 +151,8 @@ export const StationNode: React.FC<StationNodeProps> = React.memo(({ station, x,
           fill="none" stroke={glowColor} strokeWidth={2}
           opacity={0.4}
           style={{
-            animation: 'workstream-glow-pulse 2s ease-in-out infinite',
+            // Animation budget (global.css): 28 x 2s = 56s, then a steady ring.
+            animation: 'workstream-glow-pulse 2s ease-in-out 28',
             ['--glow-color' as string]: glowColor,
           }}
         />

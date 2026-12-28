@@ -45,6 +45,21 @@ export interface ProcessStartOptions {
 export interface ProcessExitInfo {
   code: number | null;
   signal: NodeJS.Signals | null;
+  /** True when a newer process already replaced this one (or is being spawned):
+   *  the exit then says nothing about the tab's live session. A killed CLI can
+   *  take several seconds to exit, so this is common after a quick restart. */
+  superseded: boolean;
+}
+
+/** How the current (or last) CLI process was started, and whether it got a prompt.
+ *  Together they tell whether the process carries a conversation worth keeping. */
+export interface ConversationOrigin {
+  /** Session passed with --resume (null for a fresh conversation). */
+  resumeSessionId: string | null;
+  /** True when started with --fork-session. */
+  fork: boolean;
+  /** True once a user message was written to this process. */
+  promptSent: boolean;
 }
 
 /** Payload of 'spawned': a new CLI process is up and the control handshake was written. */
@@ -101,6 +116,7 @@ export class ClaudeProcessManager extends EventEmitter {
   private readonly pendingControlRequests = new Map<string, PendingControlRequest>();
   private log: (msg: string) => void = () => {};
   private _cancelledByUser = false;
+  private origin: ConversationOrigin | null = null;
   private startModel = '';
   private startCwd = '';
   /** True when this session was spawned with --permission-prompt-tool stdio, so
@@ -182,6 +198,12 @@ export class ClaudeProcessManager extends EventEmitter {
       this.log('Stopping existing process before restart');
       this.stop();
     }
+
+    this.origin = {
+      resumeSessionId: options?.resume ?? null,
+      fork: !!options?.resume && !!options.fork,
+      promptSent: false,
+    };
 
     const config = vscode.workspace.getConfiguration('claudeMirror');
     const cliPath = options?.cliPathOverride || config.get<string>('cliPath', 'claude');
@@ -357,8 +379,12 @@ export class ClaudeProcessManager extends EventEmitter {
     // process is stop()'d and a new one start()'d; the old exit fires
     // asynchronously and must NOT overwrite the new process reference.
     child.on('exit', (code, signal) => {
-      const exitInfo: ProcessExitInfo = { code, signal };
       const isCurrent = this.process === child;
+      const exitInfo: ProcessExitInfo = {
+        code,
+        signal,
+        superseded: !isCurrent && (this.process !== null || this.inFlightStart !== null),
+      };
       // 'ended' goes first so its listeners see the old process gone before any
       // 'exit' listener (crash recovery, cancel auto-resume) spawns a new one.
       if (isCurrent) {
@@ -552,6 +578,9 @@ export class ClaudeProcessManager extends EventEmitter {
     const json = JSON.stringify(message);
     this.log(`stdin write (${json.length} bytes): type=${message.type}`);
     this.process.stdin.write(json + '\n');
+    if (message.type === 'user' && this.origin) {
+      this.origin.promptSent = true;
+    }
   }
 
   /** Send a user text message */
@@ -682,6 +711,11 @@ export class ClaudeProcessManager extends EventEmitter {
 
   get currentSessionId(): string | null {
     return this.sessionId;
+  }
+
+  /** How the current (or last) process was started; null before the first start(). */
+  get conversationOrigin(): Readonly<ConversationOrigin> | null {
+    return this.origin;
   }
 
   /** PID of the spawned shell wrapper for the CLI, or undefined when not running.

@@ -1,6 +1,6 @@
 # Tab Hibernation
 
-Automatically puts long-idle ClaUi tabs to sleep to free CPU and RAM, instead of the user having to close them. **The tab always stays in the tab bar** - hibernation never removes it. Two levels:
+Puts ClaUi tabs to sleep to free CPU and RAM, instead of the user having to close them: automatically when a tab has been idle long enough, or at once with the one-click **Sleep** button (moon icon) in the chat status bar. **The tab always stays in the tab bar** - hibernation never removes it. Two levels:
 
 | Level | What is freed | What survives | How to wake |
 |-------|---------------|---------------|-------------|
@@ -16,10 +16,11 @@ Waking either level takes a few seconds (webview rebuild for deep, CLI spawn + `
 | `src/extension/session/hibernation/HibernationPlanner.ts` | Pure eligibility planner (no vscode imports; unit-tested) |
 | `src/extension/session/SessionTab.ts` | Light: `hibernate()`, `canHibernate()`, `wakeFromHibernation()`. Deep: `hibernateDeep()`, `wakeFromDeepHibernation()`, `isHibernatedDeep`. Sleeping visuals (dimmed hollow icon + `(sleeping)` title). `postMessage` drops messages while deep (placeholder has no React app) |
 | `src/extension/webview/WebviewProvider.ts` | `buildSleepingPlaceholderHtml()` - the static deep-sleep page (click posts `wakeFromDeepHibernation`) |
-| `src/extension/session/TabManager.ts` | Sweep timer, `runHibernationSweep()`, `lightHibernateTab()`, `deepHibernateTab()`, activity tracking, `applyEntryConfigToTab()` (shared by restore) |
+| `src/extension/session/TabManager.ts` | Sweep timer, `runHibernationSweep()`, `lightHibernateTab()`, `deepHibernateTab()`, `sleepTabNow()` (manual sleep: light while on screen, deep once hidden), `handleSleepingTabHidden()`, activity tracking, `applyEntryConfigToTab()` (shared by restore) |
 | `src/extension/session/OpenTabsSnapshot.ts` | `lastActivityAt`, `hibernated`, `hibernatedAt` fields on `OpenTabSnapshotEntry` |
 | `src/extension/views/TabGroupsTreeProvider.ts` | Sleeping tabs render as normal tab leaves with a "sleeping" description (they are still live tabs) |
-| `src/extension/commands/tabGroupCommands.ts` | `claudeMirror.hibernateTab`, `claudeMirror.hibernateTabDeep` |
+| `src/extension/commands/tabGroupCommands.ts` | Palette commands `claudeMirror.hibernateTab`, `claudeMirror.hibernateTabDeep` (active tab); internal `claudeMirror.tabs.sleep(tabId)` behind the Sleep button |
+| `src/webview/components/StatusBar/StatusBar.tsx` | Sleep / Wake button (moon icon, `status-bar-sleep-btn`, right side next to Help): posts `sleepThisTab`, or `wakeFromHibernation` while asleep |
 | `src/webview/components/InputArea/InputArea.tsx` | Light-sleep banner (click posts `wakeFromHibernation`) |
 | `src/webview/App.tsx` | Vertical rail: dimmed `zZ` indicator on sleeping tabs (`sleepState`) |
 | `tests/hibernation/hibernationPlanner.test.ts` | Planner unit tests (`npm run test:hibernation`) |
@@ -73,10 +74,28 @@ While deep-hibernated, `postMessage` drops all messages (the placeholder has no 
 2. Rebuilds the real app: `panel.webview.html = buildWebviewHtml(...)`.
 3. Restores normal visuals and calls `startSession({ resume: sid })` - full CLI spawn + conversation history reload, exactly like a boot-time lazy wake. Messages posted before the fresh webview's `ready` queue and flush normally. The spawn runs on the tab's own model (`startSession()` resolves it via `resolveTabSpawnModel()`, see `CLAUDE_MODEL_CONTROLS.md`), not on the global `claudeMirror.model`, which may have changed in another tab or window while the tab slept.
 
+## Manual Sleep (one click and commands)
+
+**Sleep button** (moon icon in the status bar, right side next to Help). Shown in Claude tabs whose session is connected (also while light-sleeping); hidden in Codex (`isCodexUi`) and multi-participant (`mpSession`) tabs; disabled while `isBusy`. Flow:
+
+1. The webview posts `sleepThisTab` (no tab id: the receiving tab sleeps itself; the webview's `activeTabId` is the window's active tab, not necessarily its own).
+2. `SessionTab.handleIncomingWebviewMessage` runs the internal command `claudeMirror.tabs.sleep` with `this.id` (hidden from the palette, `when: false`).
+3. The command calls `TabManager.sleepTabNow(tabId)`:
+   - **Tab on screen** (the button case): `lightHibernateTab()` now, plus `SessionTab.deepenSleepWhenHidden()`. The chat, the banner and the vertical tab rail stay in view. When the panel is hidden, `onDidChangeViewState` fires the `onSleepingTabHidden` callback and `TabManager.handleSleepingTabHidden()` runs `deepHibernateTab()`. Waking before that cancels it.
+   - **Hidden tab** (Remote Control): `deepHibernateTab()` at once, light where deep is refused (Smart Search tabs).
+4. If neither level is allowed, a notification explains why: busy, or (no session yet / review loop, merge assistant, btw or turn capture running / Remote Control on).
+
+**An on-screen tab is never unloaded.** The vertical tab rail is part of each tab's React app and vertical layout hides the native tabs, so the placeholder page in front of the user would leave no way to reach any other tab. The sweep follows the same rule (visible panels are skipped).
+
+The click comes from an already-active panel, so no `onDidChangeViewState(active)` follows and the tab is not woken straight back up. Ways to wake: the same button (filled moon while asleep; ignored for 1 second after the Sleep click, so a double-click does not undo it), the banner, typing a message, leaving and coming back, or clicking the tab in the rail / Sessions tree (`TabManager.focusTab()` -> `SessionTab.wakeIfActiveAndSleeping()`, since an already-active panel fires no view-state event).
+
+**Palette commands** `ClaUi: Hibernate Tab (Free CPU and RAM)` (light) and `ClaUi: Deep Hibernate Tab (Free Webview Memory Too)` act on the active tab; the deep one goes through `sleepTabNow()` too. Remote Control: tool `hibernate_tab` (`deep` default false; `deep: true` on an on-screen tab returns `light` with a note), UI action `sleepThisTab` (NORMAL class).
+
 ## Interaction with Restore-on-Startup
 
 - `buildSnapshot()` mirrors each live tab's `isHibernatedDeep` into `entry.hibernated`, so a window reload knows which tabs to bring back asleep.
-- On restore, a `hibernated` entry becomes a live placeholder tab: `prepareForLazyResume(...)` then `hibernateDeep({ armWake:false })`. It sits in the tab bar as a sleeping placeholder (no CLI, no React app) until the user focuses it - even cheaper than a normal lazy-restored tab, which loads the full app up-front.
+- The originally-active tab is always restored awake (eager start), even if it was asleep: it is the tab on screen, and the placeholder page has no tab rail.
+- On restore, any other `hibernated` entry becomes a live placeholder tab: `prepareForLazyResume(...)` then `hibernateDeep({ armWake:false })`. It sits in the tab bar as a sleeping placeholder (no CLI, no React app) until the user focuses it - even cheaper than a normal lazy-restored tab, which loads the full app up-front.
 - Restore truncation (`restoreSessionsMaxTabs`) is unchanged: overflow tabs remain plain `preserved-<sessionId>` entries, reopenable from Conversation History.
 
 ## UI Surfaces
@@ -84,6 +103,7 @@ While deep-hibernated, `postMessage` drops all messages (the placeholder has no 
 - **Native tab (light + deep)**: title gets a `(sleeping)` suffix; the colored circle icon is redrawn as a faded hollow circle (`tab-icon-<n>-sleeping.svg`). The tab never leaves the tab bar. A group recolor while sleeping keeps the dimmed look and applies the new color on wake.
 - **Deep placeholder page**: centered "zZ / <session name> / This session is sleeping to save CPU and RAM / Click anywhere to wake". Clicking posts `wakeFromDeepHibernation`.
 - **Input area (light only)**: clickable banner "This session is sleeping to save CPU and RAM - click to wake (or just type)".
+- **Status bar Sleep / Wake button**: moon icon, filled while asleep (see Manual Sleep above).
 - **Vertical tab rail**: sleeping tabs are dimmed/italic with a small `zZ` glyph (`sleepState` on `WebviewTabSummary`); clicking focuses the tab, which wakes it.
 - **Sessions TreeView**: sleeping tabs are ordinary tab leaves with a "sleeping" description; clicking focuses (and thereby wakes) them.
 
@@ -91,3 +111,4 @@ While deep-hibernated, `postMessage` drops all messages (the placeholder has no 
 
 - Hibernation applies only to `SessionTab` (Claude/Happy/bridge). Codex tabs spawn one process per turn, so there is no idle CLI to kill, and deep-sleep's webview swap is Claude-`SessionTab`-only; they are skipped entirely.
 - Waking (either level) takes a few seconds (CLI spawn + `--resume`, plus webview rebuild for deep).
+- Text typed into the input but not sent is lost when the webview content is unloaded (deep).

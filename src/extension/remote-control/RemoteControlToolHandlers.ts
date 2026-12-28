@@ -550,14 +550,20 @@ export class RemoteControlToolHandlers {
   private hibernateTab(args: Record<string, unknown>): unknown {
     const tab = this.resolveTab(args.tabId);
     const deep = args.deep === true;
-    const ok = deep ? this.deps.tabManager.deepHibernateTab(tab.id) : this.deps.tabManager.lightHibernateTab(tab.id);
-    if (!ok) {
+    const level = deep
+      ? this.deps.tabManager.sleepTabNow(tab.id)
+      : this.deps.tabManager.lightHibernateTab(tab.id) ? 'light' : null;
+    if (!level) {
       return fail(
         ERROR_CODES.unsupported,
         `Tab ${tab.id} cannot ${deep ? 'deep-' : ''}hibernate right now (busy, no session yet, already sleeping, or not a Claude chat tab).`,
       );
     }
-    return { tabId: tab.id, hibernated: deep ? 'deep' : 'light' };
+    return {
+      tabId: tab.id,
+      hibernated: level,
+      ...(deep && level === 'light' ? { note: 'The tab is on screen (or is a search tab): the CLI is stopped; the chat UI of an on-screen tab unloads once it is hidden.' } : {}),
+    };
   }
 
   private async wakeTab(args: Record<string, unknown>, ctx: ToolExecutionContext): Promise<unknown> {

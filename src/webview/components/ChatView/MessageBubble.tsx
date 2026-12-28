@@ -16,6 +16,7 @@ import { resolveDir } from '../../hooks/useRtlDetection';
 import { getClaudeModelLabel } from '../../utils/claudeModelDisplay';
 import { formatMessageTimestamp } from '../../utils/messageTimestamp';
 import { isOpenableApprovalUrl, reasonWithoutApprovalUrl } from '../../utils/promptBlock';
+import { isPastAnimationBudget } from '../../utils/animationBudget';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -294,8 +295,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
     ? promptBlock.approvalUrl
     : undefined;
 
+  // Animation budget: an old message shows its decorations (effort badge glow,
+  // "ultrathink" glow, sub-agent status dot) static from the first paint. Fresh
+  // messages animate and are stopped by the finite iteration counts in the CSS.
+  const isSettled = isPastAnimationBudget(message.timestamp);
+
   return (
-    <div className={`message ${isUser ? 'message-user' : 'message-assistant'}${isFinalAnswer ? ' message-final-answer' : ''}${isProcessMessage ? ' message-process' : ''}${promptBlock ? ' message-blocked' : ''}${isSearchMatch ? ' search-match' : ''}${isCurrentSearchMatch ? ' search-current-match' : ''}${isInRevertedRange ? ' message-reverted' : ''}`} data-message-id={message.id} style={vitalsBorderStyle}>
+    <div className={`message ${isUser ? 'message-user' : 'message-assistant'}${isFinalAnswer ? ' message-final-answer' : ''}${isProcessMessage ? ' message-process' : ''}${promptBlock ? ' message-blocked' : ''}${isSearchMatch ? ' search-match' : ''}${isCurrentSearchMatch ? ' search-current-match' : ''}${isInRevertedRange ? ' message-reverted' : ''}${isSettled ? ' message-settled' : ''}`} data-message-id={message.id} style={vitalsBorderStyle}>
       {vitalsBorderStyle && (
         <div
           className="intensity-border-zone"

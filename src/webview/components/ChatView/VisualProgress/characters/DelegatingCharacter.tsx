@@ -8,7 +8,8 @@ const DelegatingCharacter: React.FC<{ color: string }> = ({ color }) => (
         70% { transform: translate(30px, -15px); opacity: 1; }
         100% { transform: translate(40px, -20px); opacity: 0; }
       }
-      .vpm-messenger { animation: vpm-messenger 2.5s ease-out infinite; }
+      /* Animation budget (global.css): under one minute, never infinite. */
+      .vpm-messenger { animation: vpm-messenger 2.5s ease-out 22; }
     `}</style>
     {/* Main person */}
     <circle cx="40" cy="35" r="16" stroke={color} strokeWidth="2.5" fill="none" />

@@ -199,7 +199,8 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     name: 'hibernate_tab',
     title: 'Hibernate a tab',
     description:
-      'Free CPU/RAM: light = stop the CLI process but keep the chat; deep = also unload the chat UI. ' +
+      'Free CPU/RAM: light = stop the CLI process but keep the chat; deep = also unload the chat UI ' +
+      '(a tab that is on screen returns "light" and unloads once it is hidden). ' +
       'The tab wakes automatically on focus, on wake_tab, or when a message is sent to it.',
     inputSchema: obj({ tabId: TAB_ID, deep: { type: 'boolean', description: 'Deep hibernation (default false).' } }),
     mutating: true,

@@ -7,9 +7,10 @@ const PlanningCharacter: React.FC<{ color: string }> = ({ color }) => (
         0%, 60%, 100% { opacity: 0; }
         70%, 90% { opacity: 1; }
       }
-      .vpm-check-1 { animation: vpm-check 3s ease-in-out infinite; }
-      .vpm-check-2 { animation: vpm-check 3s ease-in-out 0.8s infinite; }
-      .vpm-check-3 { animation: vpm-check 3s ease-in-out 1.6s infinite; }
+      /* Animation budget (global.css): under one minute, never infinite. */
+      .vpm-check-1 { animation: vpm-check 3s ease-in-out 18; }
+      .vpm-check-2 { animation: vpm-check 3s ease-in-out 0.8s 18; }
+      .vpm-check-3 { animation: vpm-check 3s ease-in-out 1.6s 18; }
     `}</style>
     {/* Head */}
     <circle cx="45" cy="30" r="16" stroke={color} strokeWidth="2.5" fill="none" />

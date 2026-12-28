@@ -246,6 +246,9 @@ Uses **framer-motion** (v11.x) for physics-based animations:
 - Smooth zoom: `useSpring` for animated zoom transitions
 - State transitions: `AnimatePresence` with spring-based enter/exit animations for loading/empty/error/map states
 
+The repeating markers follow the webview animation budget: they move for under one minute after the map is drawn and then rest. Particle flow ends through `repeatDur="52s"`, the resume ripple rings and the station glow through finite CSS iteration counts, the blocker rings and the attention dot through a finite framer-motion `repeat`. Only the loading spinner repeats until loading ends.
+> Detail: `Kingdom_of_Claudes_Beloved_MDs/WEBVIEW_ANIMATION_BUDGET.md`
+
 ### Pan/Zoom
 - Drag to pan (pointer events with capture)
 - Mouse wheel to zoom (clamped 0.3x - 3x, spring-animated)

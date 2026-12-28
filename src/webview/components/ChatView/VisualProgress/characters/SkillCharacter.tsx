@@ -11,10 +11,11 @@ const SkillCharacter: React.FC<{ color: string }> = ({ color }) => (
         0%, 100% { transform: rotate(0deg); }
         50% { transform: rotate(-15deg); }
       }
-      .vpm-sparkle-1 { animation: vpm-sparkle 1.5s ease-in-out infinite; }
-      .vpm-sparkle-2 { animation: vpm-sparkle 1.5s ease-in-out 0.5s infinite; }
-      .vpm-sparkle-3 { animation: vpm-sparkle 1.5s ease-in-out 1s infinite; }
-      .vpm-wand { animation: vpm-wand-wave 2s ease-in-out infinite; transform-origin: 55px 58px; }
+      /* Animation budget (global.css): under one minute, never infinite. */
+      .vpm-sparkle-1 { animation: vpm-sparkle 1.5s ease-in-out 37; }
+      .vpm-sparkle-2 { animation: vpm-sparkle 1.5s ease-in-out 0.5s 37; }
+      .vpm-sparkle-3 { animation: vpm-sparkle 1.5s ease-in-out 1s 37; }
+      .vpm-wand { animation: vpm-wand-wave 2s ease-in-out 28; transform-origin: 55px 58px; }
     `}</style>
     {/* Head */}
     <circle cx="50" cy="35" r="16" stroke={color} strokeWidth="2.5" fill="none" />

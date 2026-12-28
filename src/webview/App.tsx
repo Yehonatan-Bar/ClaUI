@@ -177,7 +177,8 @@ const VerticalTabRail: React.FC = () => {
         }}
         onDrop={(e) => { e.preventDefault(); e.stopPropagation(); handleDrop(); }}
         onClick={() => {
-          if (!isActive) {
+          // The active tab only needs a click when it is asleep (click = wake).
+          if (!isActive || isSleeping) {
             postToExtension({ type: 'focusTab', tabId: tab.id });
           }
         }}

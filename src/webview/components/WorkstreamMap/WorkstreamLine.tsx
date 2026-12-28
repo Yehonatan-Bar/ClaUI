@@ -113,7 +113,9 @@ export const WorkstreamLine: React.FC<WorkstreamLineProps> = React.memo(({ works
         }}
       />
 
-      {/* Particle flow for active/blocked workstreams */}
+      {/* Particle flow for active/blocked workstreams.
+          Animation budget (global.css): repeatDur ends the flow 52s after it
+          begins (it begins at most 3.6s in), then the particles stay hidden. */}
       {isActive && !isFaded && Array.from({ length: PARTICLE_COUNT }).map((_, i) => (
         <circle
           key={`particle-${workstream.id}-${i}`}
@@ -124,6 +126,7 @@ export const WorkstreamLine: React.FC<WorkstreamLineProps> = React.memo(({ works
           <animateMotion
             dur={`${PARTICLE_BASE_DURATION + i * 0.7}s`}
             repeatCount="indefinite"
+            repeatDur="52s"
             begin={`${1.8 + i * 0.9}s`}
           >
             <mpath href={`#${pathId}`} />
@@ -134,6 +137,7 @@ export const WorkstreamLine: React.FC<WorkstreamLineProps> = React.memo(({ works
             keyTimes="0;0.1;0.9;1"
             dur={`${PARTICLE_BASE_DURATION + i * 0.7}s`}
             repeatCount="indefinite"
+            repeatDur="52s"
             begin={`${1.8 + i * 0.9}s`}
           />
         </circle>
@@ -159,7 +163,8 @@ export const WorkstreamLine: React.FC<WorkstreamLineProps> = React.memo(({ works
           fill="#F87171"
           initial={{ scale: 0 }}
           animate={{ scale: [1, 1.4, 1] }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut', delay: 0.5 + index * 0.1 }}
+          // Animation budget (global.css): 37 plays x 1.5s = 55.5s, then a steady dot.
+          transition={{ duration: 1.5, repeat: 36, ease: 'easeInOut', delay: 0.5 + index * 0.1 }}
           style={{ transformOrigin: `${labelPosition.x - 8}px ${workstream.confidence < 0.5 ? labelPosition.y - 10 : labelPosition.y}px` }}
         />
       )}

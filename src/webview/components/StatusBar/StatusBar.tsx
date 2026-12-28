@@ -136,7 +136,13 @@ export const StatusBar: React.FC<{
     setGoalActive,
     setHelpPanelOpen,
     codexModelOptions,
+    mpSession,
+    hibernationActive,
   } = useAppStore();
+
+  // Time of the last Sleep click: the same button wakes the tab, so the second
+  // half of a double-click must not undo the sleep.
+  const lastSleepClickAt = React.useRef(0);
 
   const codexSearchModels = (codexModelOptions.length > 0
     ? codexModelOptions
@@ -1204,6 +1210,37 @@ export const StatusBar: React.FC<{
 
       <div className="status-bar-right">
         <ClaudeRemoteButton />
+        {/* One-click Sleep / Wake (Claude tabs only; Codex tabs hold no idle CLI
+            process). Disabled while Claude is working. The chat and the tab
+            rail stay on screen while asleep. */}
+        {isConnected && !isCodexUi && !mpSession && (
+          <button
+            className={`status-bar-help-btn status-bar-sleep-btn ${hibernationActive ? 'status-bar-sleep-btn-asleep' : ''}`}
+            onClick={() => {
+              if (hibernationActive) {
+                if (Date.now() - lastSleepClickAt.current < 1000) return;
+                postToExtension({ type: 'wakeFromHibernation' });
+                return;
+              }
+              lastSleepClickAt.current = Date.now();
+              postToExtension({ type: 'sleepThisTab' });
+            }}
+            disabled={isBusy}
+            data-tooltip={
+              isBusy
+                ? 'Sleep is available once Claude finishes this reply'
+                : hibernationActive
+                  ? 'Sleeping. Click to wake this session.'
+                  : 'Sleep: free this session\'s CPU and RAM now. Your tabs stay in view; click again to wake.'
+            }
+            aria-label={hibernationActive ? 'Wake this session' : 'Put this session to sleep'}
+            aria-pressed={hibernationActive}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill={hibernationActive ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+        )}
         <button
           className="status-bar-help-btn"
           onClick={() => setHelpPanelOpen(true)}

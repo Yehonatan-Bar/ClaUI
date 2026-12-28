@@ -1332,6 +1332,7 @@ export type WebviewToExtensionMessage =
   | SendMessageWithImages
   | WakeFromHibernationRequest
   | WakeFromDeepHibernationRequest
+  | SleepThisTabRequest
   | QueuePromptUntilUsageResetRequest
   | ScheduleMessageRequest
   | CancelScheduledMessageRequest
@@ -1752,6 +1753,16 @@ export interface WakeFromHibernationRequest {
 /** Deep hibernation: the user clicked the static placeholder page to wake the tab. */
 export interface WakeFromDeepHibernationRequest {
   type: 'wakeFromDeepHibernation';
+}
+
+/**
+ * One-click "Sleep" button in the status bar: put the tab that sent this
+ * message to sleep now (CLI stopped at once; the webview content is unloaded
+ * once the tab is no longer on screen).
+ * No tabId: the receiving SessionTab hibernates itself.
+ */
+export interface SleepThisTabRequest {
+  type: 'sleepThisTab';
 }
 
 /**

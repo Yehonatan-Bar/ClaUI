@@ -2,7 +2,12 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { execSync } from 'child_process';
-import { ClaudeProcessManager, type ProcessEndedInfo, type ProcessSpawnedInfo } from '../process/ClaudeProcessManager';
+import {
+  ClaudeProcessManager,
+  type ProcessEndedInfo,
+  type ProcessExitInfo,
+  type ProcessSpawnedInfo,
+} from '../process/ClaudeProcessManager';
 import { StreamDemux } from '../process/StreamDemux';
 import { parsePromptBlockedStreamEvent } from '../process/promptBlock';
 import { ControlProtocol } from '../process/ControlProtocol';
@@ -29,6 +34,7 @@ import {
   isBridgeCliCommand,
   isBridgeModelValue,
 } from '../bridge/BridgeProviderService';
+import { planModelSwitch } from './modelSwitchPlan';
 import { resolveTabSpawnModel, restorableTabModel } from './tabSpawnModel';
 import { buildWebviewHtml, buildSleepingPlaceholderHtml } from '../webview/WebviewProvider';
 import type { SkillGenService } from '../skillgen/SkillGenService';
@@ -75,6 +81,9 @@ export interface SessionTabCallbacks {
   onFocused: (tabId: string) => void;
   /** Fired whenever the panel is visible after a view-state change (focused or not). */
   onVisible?: (tabId: string) => void;
+  /** Fired when a tab the user put to sleep while it was on screen gets hidden,
+   *  i.e. its webview content can now be unloaded without the user seeing it. */
+  onSleepingTabHidden?: (tabId: string) => void;
   /** Fired once when the CLI reports its persistent session/thread id. */
   onSessionIdAssigned?: (tabId: string, sessionId: string) => void;
   /** Fired whenever the tab's display name changes (auto-named, restored, or user-renamed). */
@@ -131,6 +140,8 @@ export class SessionTab implements WebviewBridge {
   private firstPrompt = '';
   /** When true, the next process exit should NOT send sessionEnded (edit-and-resend restart) */
   private suppressNextExit = false;
+  /** Bumped by every switchModel() call, so only the latest pick is applied. */
+  private modelSwitchSeq = 0;
   /** The base title (without any busy indicator) */
   private baseTitle = '';
   /** Whether Claude is currently processing */
@@ -202,6 +213,9 @@ export class SessionTab implements WebviewBridge {
   /** Deep hibernation: gates the focus-wake so the spurious view-state events
    *  fired during restore-time panel creation cannot wake the tab. */
   private deepWakeArmed = false;
+  /** Set by a manual sleep of an on-screen tab: finish with deep hibernation
+   *  once the panel is hidden (one-shot, consumed by the next hide). */
+  private deepSleepWhenHidden = false;
   /** Deep hibernation: true while a deep wake (HTML rebuild + resume) runs. */
   private deepWakeInFlight = false;
   /** Last color drawn on the native tab icon (restored when waking from sleep). */
@@ -759,8 +773,19 @@ export class SessionTab implements WebviewBridge {
     // (even before the restart finishes) and stays correct on webview re-ready.
     const previousModel = this.selectedModel;
     this.selectedModel = model;
-    const sessionToResume = this.processManager.currentSessionId;
-    const atSessionStart = this.messageHandler.isAtSessionStart;
+
+    // A spawn can take seconds (a restore right after a window reload, or a
+    // previous model switch). Let it finish: starting a second one next to it
+    // would leave an orphaned CLI, and the conversation id is not seeded yet.
+    const switchSeq = ++this.modelSwitchSeq;
+    while (this.processManager.pendingStart) {
+      await this.processManager.pendingStart.catch(() => undefined);
+      // The code that requested the spawn finishes its own bookkeeping first.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    if (this.disposed || switchSeq !== this.modelSwitchSeq) {
+      return; // Closed, or a newer pick took over while waiting.
+    }
 
     // Bridge Providers: crossing a provider boundary (claude <-> bridge, or one
     // bridge backend to another) swaps the CLI override and always starts a
@@ -805,60 +830,57 @@ export class SessionTab implements WebviewBridge {
     }
     this.bridgeBackend = newBackend;
 
-    // At the beginning of a session (no messages sent yet), restart fresh with the new model
-    // rather than resuming, so the session is clean and uses the correct model from the start.
-    // A provider-boundary crossing forces the same fresh path mid-session.
-    if (atSessionStart || providerBoundaryCrossed) {
-      this.log(`[Tab ${this.tabNumber}] Switching model to "${model}" at session start (fresh restart)`);
-      this.suppressNextExit = true;
-      this.postMessage({ type: 'processBusy', busy: true });
-      this.processManager.stop();
-      // A model switch takes over the process lifecycle: clear any armed
-      // hibernation / silent-resume state so a later focus/message cannot
-      // double-spawn on the pre-switch model.
-      this.supersedeSleepLifecycle('model-switch (fresh restart)');
-      try {
-        await this.processManager.start({
-          model,
-          cwd: this.getEffectiveCwd(),
-          cliPathOverride: this.cliPathOverride ?? undefined,
-          ...this.claudeAccountProcessOptions(),
-        });
-        this.log(`[Tab ${this.tabNumber}] Session restarted fresh with model "${model}"`);
-        this.postMessage({ type: 'processBusy', busy: false });
-      } catch (err: unknown) {
-        const errMsg = err instanceof Error ? err.message : String(err);
-        this.log(`[Tab ${this.tabNumber}] Failed to restart with model: ${errMsg}`);
-        this.postMessage({ type: 'error', message: `Failed to restart with model: ${errMsg}` });
-        this.postMessage({ type: 'sessionEnded', reason: 'crashed' });
-      }
-      return;
-    }
+    // A conversation the tab already carries (sent here, restored, resumed or
+    // forked) must survive the switch; see modelSwitchPlan.ts.
+    const plan = planModelSwitch({
+      providerBoundaryCrossed,
+      asleep:
+        this.deepHibernatedFlag ||
+        (this.isPendingLazyResume && !this.hibernatedLightFlag && !this.silentResumeArmedFlag),
+      pendingResumeSessionId: this.pendingResumeSessionId,
+      currentSessionId: this.processManager.currentSessionId,
+      origin: this.processManager.conversationOrigin,
+      isRunning: this.processManager.isRunning,
+    });
 
-    if (!sessionToResume) {
+    if (plan.kind === 'unavailable') {
       this.log(`[Tab ${this.tabNumber}] Cannot switch model: no active session`);
       return;
     }
+    if (plan.kind === 'on-wake') {
+      this.log(`[Tab ${this.tabNumber}] Model "${model}" selected while asleep; it applies when the tab wakes`);
+      return;
+    }
 
-    this.log(`[Tab ${this.tabNumber}] Switching model to "${model}" (session ${sessionToResume})`);
-    this.suppressNextExit = true;
+    const planLabel = plan.kind === 'fresh' ? 'fresh session' : `${plan.kind} session ${plan.sessionId}`;
+    this.log(`[Tab ${this.tabNumber}] Switching model to "${model}" (${planLabel})`);
+    if (this.processManager.isRunning) {
+      this.suppressNextExit = true;
+    }
     this.postMessage({ type: 'processBusy', busy: true });
     this.processManager.stop();
     // A model switch takes over the process lifecycle: clear any armed
     // hibernation / silent-resume state (e.g. the tab was asleep when the user
     // picked a new model) so a later focus/message cannot double-spawn on the
     // pre-switch model, and so sleeping visuals are cleared.
-    this.supersedeSleepLifecycle('model-switch (resume)');
+    this.supersedeSleepLifecycle(`model-switch (${plan.kind})`);
 
     try {
       await this.processManager.start({
-        resume: sessionToResume,
+        ...(plan.kind === 'fresh' ? {} : { resume: plan.sessionId, fork: plan.kind === 'fork' }),
         model,
         cwd: this.getEffectiveCwd(),
         cliPathOverride: this.cliPathOverride ?? undefined,
+        appendSystemPrompt: this.appendSystemPrompt ?? undefined,
+        allowedTools: this.allowedTools ?? undefined,
         ...this.claudeAccountProcessOptions(),
       });
-      this.log(`[Tab ${this.tabNumber}] Session resumed with model "${model}"`);
+      if (plan.kind === 'resume') {
+        // In pipe mode the CLI emits system/init only after the first stdin
+        // message, so re-seed the id now to avoid a null-session window.
+        this.processManager.seedSessionId(plan.sessionId);
+      }
+      this.log(`[Tab ${this.tabNumber}] Model switched to "${model}" (${planLabel})`);
       this.postMessage({ type: 'processBusy', busy: false });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -1063,6 +1085,7 @@ export class SessionTab implements WebviewBridge {
     this.suppressNextExit = true;
     this.processManager.stop();
     this.hibernatedLightFlag = true;
+    this.deepSleepWhenHidden = false; // drop a stale request from an earlier sleep
     this.silentResumeArmedFlag = true;
     this.silentResumeAttempts = 0;
     this.pendingResumeSessionId = sid;
@@ -1070,6 +1093,21 @@ export class SessionTab implements WebviewBridge {
     this.postMessage({ type: 'hibernationState', hibernated: true });
     this.applySleepingVisuals(true);
     return true;
+  }
+
+  /** Manual sleep of an on-screen tab: stay light for now and go deep once the
+   *  panel is hidden. The webview hosts the vertical tab rail, so unloading it
+   *  while the user is looking at it would take every other tab away too. */
+  deepenSleepWhenHidden(): void {
+    this.deepSleepWhenHidden = this.hibernatedLightFlag;
+  }
+
+  /** Clicking the already-active sleeping tab (tab rail, Sessions tree) fires no
+   *  view-state event, so the usual focus-wake never runs. Wake it here. */
+  wakeIfActiveAndSleeping(): void {
+    if (!this.disposed && this.hibernatedLightFlag && this.panel.active) {
+      void this.wakeFromHibernation('tab-click');
+    }
   }
 
   /** True while this tab is deep-hibernated (placeholder webview, tab in bar). */
@@ -2847,6 +2885,17 @@ export class SessionTab implements WebviewBridge {
       void this.wakeFromDeepHibernation('placeholder-click');
       return;
     }
+    // One-click "Sleep" button (status bar): hibernate THIS tab now. Routed
+    // through TabManager (via an internal command) so the snapshot entry,
+    // Sessions tree and tab rail are updated exactly like a sweep or the
+    // palette commands. The chat (and its tab rail) stays on screen; it is only
+    // unloaded once this panel is hidden. The panel is already active, so no
+    // focus event follows that could wake it straight back up.
+    if (message.type === 'sleepThisTab') {
+      this.log(`[Tab ${this.tabNumber}] [Hibernation] Sleep button clicked`);
+      void vscode.commands.executeCommand('claudeMirror.tabs.sleep', this.id);
+      return;
+    }
     if (message.type === 'ready') {
       this.isWebviewReady = true;
       this.flushPendingMessages();
@@ -2904,6 +2953,11 @@ export class SessionTab implements WebviewBridge {
       // counts as seen for the unread dot.
       if (e.webviewPanel.visible) {
         this.callbacks.onVisible?.(this.id);
+      } else if (this.deepSleepWhenHidden) {
+        this.deepSleepWhenHidden = false;
+        if (this.hibernatedLightFlag) {
+          this.callbacks.onSleepingTabHidden?.(this.id);
+        }
       }
     });
 
@@ -3119,8 +3173,8 @@ export class SessionTab implements WebviewBridge {
       },
     );
 
-    this.processManager.on('exit', (info: { code: number | null; signal: string | null }) => {
-      tabLog(`Process exited: code=${info.code}, signal=${info.signal}`);
+    this.processManager.on('exit', (info: ProcessExitInfo) => {
+      tabLog(`Process exited: code=${info.code}, signal=${info.signal}, superseded=${info.superseded}`);
 
       // Review loop: a process exit aborts any in-flight turn capture.
       this.failTurnCapture(new Error('Session process exited during a review-loop turn.'));
@@ -3129,6 +3183,14 @@ export class SessionTab implements WebviewBridge {
       if (this.suppressNextExit) {
         tabLog('Suppressing exit handling (edit-and-resend restart in progress)');
         this.suppressNextExit = false;
+        return;
+      }
+
+      // A killed CLI can take seconds to exit. After two quick restarts the
+      // second late exit finds suppressNextExit already consumed; treating it as
+      // a crash would arm a recovery next to a healthy session.
+      if (info.superseded) {
+        tabLog('Ignoring the exit of a process that was already replaced');
         return;
       }
 

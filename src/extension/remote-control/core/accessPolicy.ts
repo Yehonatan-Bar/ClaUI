@@ -104,6 +104,7 @@ export const NORMAL_UI_ACTIONS = new Set<string>([
   'translatePrompt',
   'wakeFromDeepHibernation',
   'wakeFromHibernation',
+  'sleepThisTab',
   // Side conversations / review loop / teams
   'closeBtwSession',
   'sendBtwMessage',

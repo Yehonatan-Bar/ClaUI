@@ -388,23 +388,51 @@ configured default anyway, so showing that default keeps the picker equal to wha
 ### Live switching
 
 `MessageHandler` handles `setModel` by (a) persisting `claudeMirror.model` and
-(b) calling `this.webview.switchModel(model)` if available. `SessionTab.switchModel()`
-distinguishes two cases:
+(b) calling `this.webview.switchModel(model)` if available.
 
-- **At session start** (`messageHandler.isAtSessionStart`, no messages sent yet):
-  stop the process and start a **fresh** session with `{ model }` — no resume —
-  so the session is clean and uses the new model from the first turn.
-- **Mid-session** (an active `currentSessionId` exists): stop and **resume**
-  with `{ resume: sessionId, model }`, preserving the conversation.
+The CLI takes the model as a spawn argument, so a switch always starts a new
+process. **A conversation the tab already carries must survive it.** "No message
+was sent from this tab" does not mean there is none: a restored, resumed or forked
+tab carries one from the start. `SessionTab.switchModel()` therefore asks the pure
+helper `planModelSwitch()` (`src/extension/session/modelSwitchPlan.ts`):
 
-In both branches `suppressNextExit` is set and `processBusy` is toggled around
-the restart. Because `ClaudeProcessManager.start()` falls back to config for
-effort and fast mode (see below), a model switch also picks up the current
-effort/fast-mode configuration. Both branches also call
-`supersedeSleepLifecycle()` after `stop()`, which clears any armed hibernation /
-silent-resume / lazy-wake state (a tab can be asleep when the user picks a new
-model) so a later focus or message cannot double-spawn on the pre-switch model,
-and restores non-sleeping tab visuals.
+| State of the tab | Plan |
+|---|---|
+| Provider boundary crossed (Claude <-> bridge, or another bridge backend) | `fresh` |
+| New tab, no prompt sent yet | `fresh` |
+| Restored / resumed tab, or any tab with a sent prompt | `resume` the conversation |
+| Fork that got no prompt yet (it has no id of its own) | `fork` the same parent again |
+| Asleep with the chat unloaded (deep hibernation, restored and not opened yet) | `on-wake`: nothing is spawned, the wake-up uses the picked model |
+| Conversation exists but its id is unknown (first prompt still on its way, or the user stopped the session) | `unavailable`: no restart |
+
+The facts come from `ClaudeProcessManager.conversationOrigin`: the session id and
+fork flag the current process was started with, and `promptSent`, set when a user
+message is written to its stdin (every send path goes through `send()`). A known
+session id alone proves nothing, because bridge runtimes and the Happy CLI report
+one at startup; a missing one proves nothing either, because the Claude CLI
+reports it only with the first prompt. Tab auto-naming state is not used.
+
+Around the restart:
+
+- A spawn that is still in flight (`processManager.pendingStart`, seconds long
+  right after a window reload) is awaited first. Only the latest pick is applied
+  (`modelSwitchSeq`).
+- `suppressNextExit` is set when a process is running, and `processBusy` is toggled.
+- After a `resume` the id is seeded again (`seedSessionId`), so a second switch
+  before the next prompt still finds the conversation.
+- A killed CLI can take several seconds to exit. The `exit` event carries
+  `superseded: true` when a newer process already replaced it, and the tab ignores
+  it instead of treating it as a crash.
+- `supersedeSleepLifecycle()` clears any armed hibernation / silent-resume /
+  lazy-wake state (a tab can be asleep when the user picks a new model) so a later
+  focus or message cannot double-spawn on the pre-switch model, and restores
+  non-sleeping tab visuals.
+- Smart Search tabs keep their system prompt and read-only tool list.
+- `ClaudeProcessManager.start()` falls back to config for effort and fast mode (see
+  below), so a switch also picks up the current effort / fast-mode configuration.
+
+Tests: `npm run test:model-switch` (the plan, and the process manager against a
+stub CLI).
 
 ### Model on resume and respawn
 
@@ -533,7 +561,7 @@ if (effortLevel) args.push('--effort', effortLevel);
 The `--effort` flag exists on the installed Claude CLI (verified on v2.1.152+).
 Effort is **not** passed as a per-call option by any current caller, so it is
 always sourced from config and therefore applies on the next session start
-(including the fresh restart performed by a model switch).
+(including the restart performed by a model switch).
 
 ### Per-message effort badge (chat display)
 
@@ -584,12 +612,19 @@ High-intensity animation for `xhigh` / `max` — two phases:
   (highest specificity, so they win over the base glow below while live).
 - **Settled (completed):** once the turn ends and `thinking-effort-live` is
   removed, the badge falls back to its base rule, which carries a **slow, gentle
-  glow** (`thinking-effort-glow-xhigh` 3.2s / `thinking-effort-glow-max` 2.8s — a
-  soft box-shadow that rises and fades). So the badge "starts hot and calms
-  down" rather than freezing or going fully static.
+  glow** (`thinking-effort-glow-xhigh` 3.2s x 17 / `thinking-effort-glow-max`
+  2.8s x 20 — a soft box-shadow that rises and fades) for **under one minute**,
+  and then stays a bold static badge. So the badge "starts hot, calms down, and
+  comes to rest".
+
+The settled glow follows the webview animation budget: it has a finite iteration
+count, and the badge of a message older than one minute (`.message-settled`, set
+by `MessageBubble.tsx`) is static from the first paint. The live animations run
+only while the turn is streaming.
+> Detail: `Kingdom_of_Claudes_Beloved_MDs/WEBVIEW_ANIMATION_BUDGET.md`
 
 All four animations are disabled under `@media (prefers-reduced-motion: reduce)`
-(the bold color remains). Lower levels (`low`/`medium`/`high`) have no persistent
+(the bold color remains). Lower levels (`low`/`medium`/`high`) have no settled
 glow and use only the generic `thinking-effort-pulse` opacity pulse while live.
 
 ### Note on `ultracode`

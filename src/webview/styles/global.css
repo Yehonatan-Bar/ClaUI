@@ -428,7 +428,8 @@ html, body, #root {
   );
   opacity: 0.28;
   mix-blend-mode: screen;
-  animation: retroFlicker 0.2s steps(2, end) infinite;
+  /* Animation budget: 280 x 0.2s = 56s, then the scanlines stay still. */
+  animation: retroFlicker 0.2s steps(2, end) 280;
   z-index: 4;
 }
 
@@ -1899,8 +1900,22 @@ html, body, #root {
   cursor: not-allowed;
 }
 
+/* ── Animation budget (applies to this whole file) ──
+   A decorative animation, meaning one that is not bound to an activity still in
+   progress, runs for less than one minute and then stops. Its iteration count is
+   therefore an explicit number with `duration x count (+ delay) < 60s`, never
+   `infinite`. When it stops, the element shows its normal, non-animated style.
+   Why: all ClaUi webviews of all VS Code windows share one renderer UI thread.
+   A never-ending animation on a per-message element (an effort badge, a word,
+   a status dot) costs a style recalculation and a repaint on every frame for
+   every such element in the chat, which saturates that thread in long chats.
+   `infinite` stays only on indicators of an activity that ends by itself
+   (busy, streaming, spinner). tests/unit/animationBudget.test.ts enforces both
+   rules. Detail: Kingdom_of_Claudes_Beloved_MDs/WEBVIEW_ANIMATION_BUDGET.md */
+
 /* ── Ultrathink Glow: Animated rainbow text in chat messages ── */
-/* Base glow styles shared by all variants */
+/* Base glow styles shared by all variants.
+   Animation budget: 19 x 3s = 57s, then the word stays a static gradient. */
 .ultrathink-glow {
   display: inline-block;
   font-weight: 800;
@@ -1909,7 +1924,7 @@ html, body, #root {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: utGlowShift 3s linear infinite;
+  animation: utGlowShift 3s linear 19;
   position: relative;
   cursor: default;
   padding: 0 1px;
@@ -1920,7 +1935,7 @@ html, body, #root {
   inset: -2px -4px;
   border-radius: 4px;
   background-size: 300% 100%;
-  animation: utGlowShift 3s linear infinite;
+  animation: utGlowShift 3s linear 19;
   z-index: -1;
   filter: blur(6px);
 }
@@ -1948,7 +1963,7 @@ html, body, #root {
   background: linear-gradient(90deg, rgba(255,107,107,0.12), rgba(254,202,87,0.12), rgba(72,219,251,0.12), rgba(255,159,243,0.12), rgba(255,107,107,0.12));
 }
 .ut-glow-v1::after {
-  animation: utSparkle1 2.4s ease-out infinite;
+  animation: utSparkle1 2.4s ease-out 23;
 }
 @keyframes utSparkle1 {
   0%   { box-shadow: -8px -4px 0 0.5px rgba(255,107,107,0), 12px -3px 0 0.5px rgba(254,202,87,0), -6px 6px 0 0.5px rgba(72,219,251,0), 14px 2px 0 0.5px rgba(255,159,243,0); opacity: 0; }
@@ -1966,7 +1981,7 @@ html, body, #root {
   background: linear-gradient(90deg, rgba(0,245,255,0.15), rgba(125,249,255,0.12), rgba(137,207,240,0.12), rgba(0,245,255,0.15));
 }
 .ut-glow-v2::after {
-  animation: utSparkle2 2.2s ease-out infinite;
+  animation: utSparkle2 2.2s ease-out 25;
 }
 @keyframes utSparkle2 {
   0%   { box-shadow: -9px -5px 0 0.5px rgba(0,245,255,0), 13px -3px 0 0.5px rgba(125,249,255,0), -7px 7px 0 0.5px rgba(137,207,240,0), 15px 2px 0 0.5px rgba(224,255,255,0); opacity: 0; }
@@ -1984,7 +1999,7 @@ html, body, #root {
   background: linear-gradient(90deg, rgba(191,0,255,0.14), rgba(138,43,226,0.12), rgba(218,112,214,0.12), rgba(0,206,209,0.12), rgba(191,0,255,0.14));
 }
 .ut-glow-v3::after {
-  animation: utSparkle3 2.6s ease-out infinite;
+  animation: utSparkle3 2.6s ease-out 21;
 }
 @keyframes utSparkle3 {
   0%   { box-shadow: -10px -5px 0 0.5px rgba(191,0,255,0), 14px -4px 0 0.5px rgba(138,43,226,0), -8px 7px 0 0.5px rgba(0,206,209,0), 16px 2px 0 0.5px rgba(224,64,251,0); opacity: 0; }
@@ -2002,7 +2017,7 @@ html, body, #root {
   background: linear-gradient(90deg, rgba(57,255,20,0.14), rgba(0,255,135,0.12), rgba(0,229,255,0.12), rgba(29,233,182,0.12), rgba(57,255,20,0.14));
 }
 .ut-glow-v4::after {
-  animation: utSparkle4 2.0s ease-out infinite;
+  animation: utSparkle4 2.0s ease-out 28;
 }
 @keyframes utSparkle4 {
   0%   { box-shadow: -9px -6px 0 0.5px rgba(57,255,20,0), 11px -3px 0 0.5px rgba(0,255,135,0), -7px 6px 0 0.5px rgba(0,229,255,0), 13px 3px 0 0.5px rgba(29,233,182,0); opacity: 0; }
@@ -2020,7 +2035,7 @@ html, body, #root {
   background: linear-gradient(90deg, rgba(192,192,192,0.15), rgba(232,180,184,0.12), rgba(168,216,234,0.12), rgba(184,198,219,0.12), rgba(192,192,192,0.15));
 }
 .ut-glow-v5::after {
-  animation: utSparkle5 2.8s ease-out infinite;
+  animation: utSparkle5 2.8s ease-out 20;
 }
 @keyframes utSparkle5 {
   0%   { box-shadow: -10px -4px 0 0.5px rgba(192,192,192,0), 12px -3px 0 0.5px rgba(232,180,184,0), -8px 6px 0 0.5px rgba(168,216,234,0), 14px 2px 0 0.5px rgba(220,208,255,0); opacity: 0; }
@@ -2038,7 +2053,7 @@ html, body, #root {
   background: linear-gradient(90deg, rgba(10,132,255,0.14), rgba(255,45,85,0.12), rgba(255,214,10,0.1), rgba(94,92,230,0.12), rgba(10,132,255,0.14));
 }
 .ut-glow-v6::after {
-  animation: utSparkle6 2.3s ease-out infinite;
+  animation: utSparkle6 2.3s ease-out 24;
 }
 @keyframes utSparkle6 {
   0%   { box-shadow: -10px -5px 0 0.5px rgba(10,132,255,0), 13px -4px 0 0.5px rgba(255,45,85,0), -7px 7px 0 0.5px rgba(255,214,10,0), 15px 2px 0 0.5px rgba(94,92,230,0); opacity: 0; }
@@ -6436,16 +6451,18 @@ html, body, #root {
   pointer-events: none;
 }
 
+/* Animation budget: each rate pulses for 56s after the mood (and so the class)
+   changes, then rests until the next change. */
 .weather-pulse-slow {
-  animation: weatherPulse 4s ease-in-out infinite;
+  animation: weatherPulse 4s ease-in-out 14;
 }
 
 .weather-pulse-normal {
-  animation: weatherPulse 2s ease-in-out infinite;
+  animation: weatherPulse 2s ease-in-out 28;
 }
 
 .weather-pulse-fast {
-  animation: weatherPulse 0.8s ease-in-out infinite;
+  animation: weatherPulse 0.8s ease-in-out 70;
 }
 
 @keyframes weatherPulse {
@@ -7509,7 +7526,8 @@ html, body, #root {
 .status-bar-skillgen-btn.threshold-reached {
   color: #f0c040;
   border-color: rgba(240, 192, 64, 0.4);
-  animation: skillgen-pulse 2s infinite;
+  /* Animation budget: 28 x 2s = 56s; the gold color keeps marking the state. */
+  animation: skillgen-pulse 2s 28;
 }
 
 .status-bar-skillgen-btn.running {
@@ -9489,15 +9507,17 @@ html, body, #root {
 .thinking-effort-xhigh {
   background: color-mix(in srgb, #ff5722 22%, transparent);
   color: #ff5722;
-  /* Once the turn is done the badge settles into a slow, gentle glow
-     (the dramatic live animation is in the compound selector below). */
-  animation: thinking-effort-glow-xhigh 3.2s ease-in-out infinite;
+  /* Once the turn is done the badge glows gently for under a minute and then
+     stays a bold static badge (animation budget: 17 x 3.2s = 54.4s). The
+     dramatic live animation is in the compound selector below. */
+  animation: thinking-effort-glow-xhigh 3.2s ease-in-out 17;
 }
 
 .thinking-effort-max {
   background: color-mix(in srgb, #f44336 25%, transparent);
   color: #f44336;
-  animation: thinking-effort-glow-max 2.8s ease-in-out infinite;
+  /* Animation budget: 20 x 2.8s = 56s. */
+  animation: thinking-effort-glow-max 2.8s ease-in-out 20;
 }
 
 @keyframes thinking-effort-glow-xhigh {
@@ -9651,6 +9671,18 @@ html, body, #root {
   }
 }
 
+/* A message older than the animation budget gets .message-settled from
+   MessageBubble and shows its decorations static from the first paint. Without
+   this, opening, reloading or waking a long chat would start one animation per
+   old message at the same moment and hold the UI thread for the next minute. */
+.message-settled .thinking-effort-badge,
+.message-settled .ultrathink-glow,
+.message-settled .ultrathink-glow::before,
+.message-settled .ultrathink-glow::after,
+.message-settled .agent-status-dot.running {
+  animation: none;
+}
+
 /* Respect reduced-motion: keep the bold color, drop all animation. */
 @media (prefers-reduced-motion: reduce) {
   .thinking-effort-xhigh,
@@ -9717,7 +9749,8 @@ html, body, #root {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  animation: skill-pill-pulse 2s ease-in-out infinite;
+  /* Animation budget: 28 x 2s = 56s after the pill appears. */
+  animation: skill-pill-pulse 2s ease-in-out 28;
   cursor: default;
 }
 
@@ -9728,7 +9761,7 @@ html, body, #root {
   border-radius: 50%;
   background: #e040fb;
   box-shadow: 0 0 6px 2px rgba(224, 64, 251, 0.6);
-  animation: skill-dot-glow 2s ease-in-out infinite;
+  animation: skill-dot-glow 2s ease-in-out 28;
   flex-shrink: 0;
 }
 
@@ -9836,7 +9869,11 @@ html, body, #root {
 .agent-status-dot.running {
   background: #4caf50;
   box-shadow: 0 0 6px 1px rgba(76, 175, 80, 0.5);
-  animation: agentPulse 1.5s ease-in-out infinite;
+  /* Animation budget: 37 x 1.5s = 55.5s, then a steady green dot. The card
+     keeps the "running" class for good (a sub-agent's result arrives in a
+     later message that is not paired back to this card), so this pulse must
+     not depend on the status ever changing. */
+  animation: agentPulse 1.5s ease-in-out 37;
 }
 .agent-status-dot.completed {
   background: #4caf50;
@@ -10038,9 +10075,11 @@ html, body, #root {
 }
 
 /* --- Shared: glow pulse (used by all animations on completion) --- */
+/* Animation budget: the looping parts of every Summary Mode scene (glow, station,
+   flag, flame, stars, leaves, birds) play for under a minute and then rest. */
 
 .sm-glow-pulse {
-  animation: smGlowPulse 2s ease-in-out infinite;
+  animation: smGlowPulse 2s ease-in-out 28;
 }
 
 @keyframes smGlowPulse {
@@ -10063,7 +10102,7 @@ html, body, #root {
 /* --- Progress Path --- */
 
 .sm-station-pulse {
-  animation: smStationPulse 1.2s ease-in-out infinite;
+  animation: smStationPulse 1.2s ease-in-out 46;
 }
 
 @keyframes smStationPulse {
@@ -10072,7 +10111,7 @@ html, body, #root {
 }
 
 .sm-flag-wave {
-  animation: smFlagWave 1.5s ease-in-out infinite;
+  animation: smFlagWave 1.5s ease-in-out 37;
   transform-origin: 240px 2px;
 }
 
@@ -10122,7 +10161,8 @@ html, body, #root {
 /* --- Rocket Launch --- */
 
 .sm-rocket-flame {
-  animation: smRocketFlame 0.25s ease-in-out infinite alternate;
+  /* An even count, so the alternating flame ends on its starting shape. */
+  animation: smRocketFlame 0.25s ease-in-out 224 alternate;
 }
 
 @keyframes smRocketFlame {
@@ -10131,7 +10171,8 @@ html, body, #root {
 }
 
 .sm-star-twinkle {
-  animation: smStarTwinkle 2.5s ease-in-out infinite;
+  /* 21 x 2.5s = 52.5s, plus a small per-star inline delay (RocketLaunch.tsx). */
+  animation: smStarTwinkle 2.5s ease-in-out 21;
 }
 
 @keyframes smStarTwinkle {
@@ -10169,7 +10210,7 @@ html, body, #root {
 }
 
 .sm-leaf-sway {
-  animation: smLeafSway 3s ease-in-out infinite;
+  animation: smLeafSway 3s ease-in-out 18;
 }
 
 @keyframes smLeafSway {
@@ -10178,7 +10219,8 @@ html, body, #root {
 }
 
 .sm-bird-fly {
-  animation: smBirdFly 5s ease-in-out infinite;
+  /* 11 x 5s = 55s, plus up to 0.7s of inline delay (GrowingTree.tsx). */
+  animation: smBirdFly 5s ease-in-out 11;
 }
 
 @keyframes smBirdFly {
@@ -12250,6 +12292,22 @@ html, body, #root {
   opacity: 1;
   color: var(--vscode-textLink-foreground, #3794ff);
   background: rgba(88, 166, 255, 0.12);
+}
+
+/* Asleep: the moon is filled and lit; clicking it wakes the session. */
+.status-bar-sleep-btn-asleep {
+  opacity: 1;
+  color: var(--vscode-textLink-foreground, #3794ff);
+}
+
+/* One-click Sleep (moon) button: same round icon look as Help; dimmed and
+   inert while Claude is answering (the tab cannot hibernate mid-turn). */
+.status-bar-sleep-btn:disabled,
+.status-bar-sleep-btn:disabled:hover {
+  opacity: 0.35;
+  color: var(--vscode-descriptionForeground, #9aa0a6);
+  background: transparent;
+  cursor: default;
 }
 
 /* --- Remote Control (Phone & Web) button + popover --- */

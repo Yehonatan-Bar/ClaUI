@@ -670,6 +670,9 @@ export class TabManager {
     }
     this.activeTabId = tabId;
     tab.reveal();
+    if (tab instanceof SessionTab) {
+      tab.wakeIfActiveAndSleeping();
+    }
     this.broadcastTabsState();
   }
 
@@ -855,6 +858,7 @@ export class TabManager {
         onClosed: (tabId) => this.handleTabClosed(tabId),
         onFocused: (tabId) => this.handleTabFocused(tabId),
         onVisible: (tabId) => this.attentionTracker.markSeen(tabId),
+        onSleepingTabHidden: (tabId) => this.handleSleepingTabHidden(tabId),
         onSessionIdAssigned: (tabId, sessionId) => this.handleSessionIdAssigned(tabId, sessionId),
         onNameChanged: (tabId, name) => this.handleNameChanged(tabId, name),
         onSummaryGenerated: (sessionId) => this.notifySummaryChanged(sessionId),
@@ -2039,6 +2043,47 @@ export class TabManager {
   }
 
   /**
+   * Manual sleep (status-bar button, deep palette command, remote tool).
+   *
+   * A tab that is on screen only goes light now (CLI process tree incl. MCP
+   * servers killed) and turns deep as soon as it is hidden. Its webview hosts
+   * the vertical tab rail, and native tabs are hidden in vertical layout, so
+   * unloading it in front of the user would leave no way to reach other tabs.
+   * Same rule as the sweep, which never touches a visible panel.
+   *
+   * A hidden tab goes deep at once; where deep is not allowed (search tabs) it
+   * falls back to light. Returns the level reached now, or null when the tab
+   * cannot sleep (busy, no running session, background work, Remote Control,
+   * not Claude).
+   */
+  sleepTabNow(tabId: string): 'deep' | 'light' | null {
+    const tab = this.tabs.get(tabId);
+    if (tab instanceof SessionTab && tab.isVisible) {
+      if (!tab.isHibernatedLight && !this.lightHibernateTab(tabId)) {
+        return null;
+      }
+      tab.deepenSleepWhenHidden();
+      return 'light';
+    }
+    if (this.deepHibernateTab(tabId)) {
+      return 'deep';
+    }
+    if (this.lightHibernateTab(tabId)) {
+      this.log(`[Hibernation] sleep button: deep not allowed, light-hibernated tab=${tabId}`);
+      return 'light';
+    }
+    return null;
+  }
+
+  /** The user left a tab they had put to sleep: finish by unloading its webview. */
+  private handleSleepingTabHidden(tabId: string): void {
+    if (this.isShuttingDown) {
+      return;
+    }
+    this.deepHibernateTab(tabId);
+  }
+
+  /**
    * Re-apply persisted per-tab config (Claude account profile, Happy CLI path,
    * bridge command + picker selection, worktree) to a freshly created tab.
    * Shared by the workspace-restore loop and deep-hibernation wake.
@@ -2410,7 +2455,7 @@ export class TabManager {
                 }
                 this.tabSlotColors.set(tab.id, SMART_SEARCH_COLOR);
                 this.applyEffectiveTabIcon(tab.id);
-              } else if (entry.hibernated && tab instanceof SessionTab) {
+              } else if (entry.hibernated && !isActive && tab instanceof SessionTab) {
                 // Deep-hibernated: keep the tab in the bar as a sleeping
                 // placeholder (no CLI, no React app). Focus-wake is armed
                 // together with the lazy tabs after the restore loop settles.
@@ -2418,7 +2463,8 @@ export class TabManager {
                 tab.hibernateDeep({ armWake: false });
                 lazyTabs.push(tab);
               } else if (isActive) {
-                // Eager start so the user lands on a live, ready session.
+                // Eager start so the user lands on a live, ready session. Also
+                // when it was asleep: the placeholder page has no tab rail.
                 await tab.startSession({ resume: entry.sessionId });
               } else {
                 // Lazy: panel + UI ready, but the CLI process is deferred

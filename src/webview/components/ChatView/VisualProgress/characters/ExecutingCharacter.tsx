@@ -15,9 +15,10 @@ const ExecutingCharacter: React.FC<{ color: string }> = ({ color }) => (
         0%, 49% { opacity: 1; }
         50%, 100% { opacity: 0; }
       }
-      .vpm-arm-l { animation: vpm-type-l 0.45s ease-in-out infinite; transform-origin: 55px 65px; }
-      .vpm-arm-r { animation: vpm-type-r 0.45s ease-in-out 0.22s infinite; transform-origin: 65px 65px; }
-      .vpm-cursor { animation: vpm-cursor 0.9s step-end infinite; }
+      /* Animation budget (global.css): under one minute, never infinite. */
+      .vpm-arm-l { animation: vpm-type-l 0.45s ease-in-out 124; transform-origin: 55px 65px; }
+      .vpm-arm-r { animation: vpm-type-r 0.45s ease-in-out 0.22s 124; transform-origin: 65px 65px; }
+      .vpm-cursor { animation: vpm-cursor 0.9s step-end 62; }
     `}</style>
     {/* Head */}
     <circle cx="60" cy="22" r="13" stroke={color} strokeWidth="2.5" fill="none" />

@@ -1,5 +1,31 @@
 # ClaUi - Changelog
 
+## v0.1.258 - 2026-12-23
+
+**Feature: one-click Sleep button**
+
+- A moon icon in the chat status bar (right side, next to Help) puts the current Claude tab to sleep at once, instead of waiting for the idle timer (`claudeMirror.hibernation.idleHours`, default 12h). The CLI process tree (incl. every MCP server it started) is killed at once; the chat and the vertical tab rail stay on screen, and the webview content is unloaded only when the user moves to another tab (Smart Search tabs never unload). The tab keeps the same session
+- The same button wakes the tab (the moon is filled while asleep); so do typing, the banner, coming back to the tab, and clicking the sleeping active tab in the rail
+- `ClaUi: Deep Hibernate Tab` and the Remote Control tool `hibernate_tab` (`deep: true`) follow the same rule for an on-screen tab, and a window reload opens the last active tab awake even if it was asleep, so the sleeping page never covers the tab rail
+- Greyed out while Claude is answering; hidden in Codex and multi-participant tabs. When the tab cannot sleep (no session yet, review loop / side chat running, Remote Control on) a notification says why
+- Wiring: webview message `sleepThisTab` (Remote Control class NORMAL) -> `SessionTab` -> internal command `claudeMirror.tabs.sleep` -> `TabManager.sleepTabNow()`
+
+**Fix: switching the model no longer drops the conversation**
+
+- Picking another model in a restored tab (after a window reload), a resumed one or a fork, before sending a message there, started an empty Claude session: the old chat stayed on screen but Claude remembered nothing of it. With `claudeMirror.autoNameSessions` off this happened on every model switch. The switch now resumes the conversation, and an unused fork is forked again from the same parent
+- Two quick switches in a row, and a switch while the tab is still starting, are applied one after the other and keep the conversation; the late exit of the replaced CLI process is no longer taken for a crash
+- Switching the model of an unloaded sleeping tab (Remote Control) starts nothing; the tab wakes up on the picked model
+- A Smart Search tab keeps its read-only tool list and search prompt after a model switch
+- Tests: `npm run test:model-switch`. Detail: `Kingdom_of_Claudes_Beloved_MDs/CLAUDE_MODEL_CONTROLS.md`
+
+**Fix: decorative animations stop within a minute (ClaUi no longer keeps the VS Code UI thread busy)**
+
+- Three per-message animations never stopped: the glow of a finished `xhigh` / `max` effort badge, the rainbow "ultrathink" word, and the pulsing dot of every sub-agent card (the card never learns that its agent finished). All ClaUi webviews of all VS Code windows share one renderer UI thread, so a long chat left on screen kept that thread 30-100% busy with no JavaScript running, which slowed every ClaUi tab and window
+- Every decorative animation now has a finite iteration count and ends in under one minute (also: skill pills, the SkillDocs threshold pulse, the weather pulse, the retro theme flicker, Summary Mode scenes, Visual Progress characters, Workstream Map markers). Indicators of an activity that is still running (busy, streaming, spinners) keep animating until it ends
+- A message older than one minute is drawn with static decorations from the start (`.message-settled`), so opening, reloading or waking a long chat starts no animations
+- Measured on the real bundle in headless Chrome, idle chat, no JavaScript running. Before: 100 glowing words kept the UI thread 92% busy, 300 finished `xhigh` badges 54-60%, 100 sub-agent cards 33%. After: a 600-message chat with all three decorations on every message idles at 0.2% with 0 style recalculations per second, and on fresh messages every animation is over 57 seconds after it starts
+- Tests: `npm run test:animation-budget` fails on any new never-ending decorative animation. Detail: `Kingdom_of_Claudes_Beloved_MDs/WEBVIEW_ANIMATION_BUDGET.md`
+
 ## v0.1.257 - 2026-12-22
 
 **Feature: Claude Opus 5.6 and Sonnet 5.6**

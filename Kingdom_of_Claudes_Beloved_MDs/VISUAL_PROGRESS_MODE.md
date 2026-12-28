@@ -160,6 +160,7 @@ Cards are cleared when a brand new session starts (in `setSession` action).
 ## CSS Animations
 
 - `vpm-card-enter`: Slide-in from left with bounce easing (0.5s)
-- `vpm-dot-pulse`: Streaming dots animation (1.4s loop)
+- `vpm-dot-pulse`: Streaming dots animation (1.2s loop), shown only while the card's tool call is streaming
+- Character illustrations (`characters/*.tsx`, keyframes in each SVG's embedded `<style>`): each card's character moves for under one minute after the card appears and then stays still, so a long timeline of old cards costs nothing (`WEBVIEW_ANIMATION_BUDGET.md`)
 - Category-colored left border on each card
 - Connector arrows between cards in the timeline

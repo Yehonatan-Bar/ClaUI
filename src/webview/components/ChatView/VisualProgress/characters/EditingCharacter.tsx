@@ -8,7 +8,8 @@ const EditingCharacter: React.FC<{ color: string }> = ({ color }) => (
         30% { transform: translate(-3px, -2px) rotate(-5deg); }
         60% { transform: translate(3px, -1px) rotate(5deg); }
       }
-      .vpm-eraser-arm { animation: vpm-eraser 1.5s ease-in-out infinite; transform-origin: 55px 55px; }
+      /* Animation budget (global.css): under one minute, never infinite. */
+      .vpm-eraser-arm { animation: vpm-eraser 1.5s ease-in-out 37; transform-origin: 55px 55px; }
     `}</style>
     {/* Head */}
     <circle cx="55" cy="28" r="16" stroke={color} strokeWidth="2.5" fill="none" />

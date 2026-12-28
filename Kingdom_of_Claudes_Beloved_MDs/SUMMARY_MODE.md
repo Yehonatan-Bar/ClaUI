@@ -88,3 +88,6 @@ All prefixed with `sm-`:
 - Puzzle: `.sm-puzzle-fly-in-{0-3}`
 - Rocket: `.sm-rocket-flame`, `.sm-star-twinkle`
 - Tree: `.sm-tree-grow`, `.sm-branch-grow`, `.sm-leaf-bud`, `.sm-leaf-sway`, `.sm-bird-fly`
+
+The looping parts of a scene (`.sm-glow-pulse`, `.sm-station-pulse`, `.sm-flag-wave`, `.sm-rocket-flame`, `.sm-star-twinkle`, `.sm-leaf-sway`, `.sm-bird-fly`) have finite iteration counts: they play for under one minute and then the scene rests. The one-shot entry animations (slide-in, fly-in, grow) are unaffected.
+> Detail: `Kingdom_of_Claudes_Beloved_MDs/WEBVIEW_ANIMATION_BUDGET.md`
