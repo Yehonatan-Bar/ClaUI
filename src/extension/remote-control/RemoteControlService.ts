@@ -7,7 +7,7 @@ import type { SessionStore } from '../session/SessionStore';
 import type { TabGroupStore } from '../session/TabGroupStore';
 import { McpCliService } from '../mcp/McpCliService';
 import { remoteControlTap } from './RemoteControlTap';
-import { withholdBlockedPromptText } from './core/blockedPromptRedaction';
+import { createRefusedTextScrubber, withholdBlockedPromptText } from './core/blockedPromptRedaction';
 import { EventLog } from './core/EventLog';
 import { TabStateTracker } from './core/TabStateTracker';
 import { RemoteControlHttpServer, type RemoteControlBackend } from './core/RemoteControlHttpServer';
@@ -127,6 +127,7 @@ export class RemoteControlService implements vscode.Disposable {
     // The tracker is always fed, so transcripts are complete whenever a client
     // connects. Events are recorded only while serving.
     remoteControlTap.setListener((tabId, direction, message) => this.onTap(tabId, direction, message));
+    remoteControlTap.setRefusedTextListener((tabId, refusedText) => this.scrubRefusedText(tabId, refusedText));
     // The "!" connection card in each chat tab asks this service for its details.
     setSessionConnectionInfoBuilder((tabId) => this.sessionConnectionInfo(tabId));
 
@@ -296,6 +297,7 @@ export class RemoteControlService implements vscode.Disposable {
   dispose(): void {
     this.disposed = true;
     remoteControlTap.setListener(null);
+    remoteControlTap.setRefusedTextListener(null);
     setSessionConnectionInfoBuilder(null);
     removeInstance(this.instanceId);
     void this.stopServer('window closing');
@@ -567,6 +569,10 @@ export class RemoteControlService implements vscode.Disposable {
     // Remote callers are often other models: the text of a prompt that a
     // UserPromptSubmit hook refused is never handed to them.
     const data = withholdBlockedPromptText(type, rawData);
+    if (direction === 'out' && type === 'promptBlocked' && typeof rawData.promptText === 'string') {
+      // The prompt was recorded when it was sent, before the hook answered.
+      this.scrubRefusedText(tabId, rawData.promptText);
+    }
     this.eventLog.record({ tabId, direction, type, data });
     if (direction === 'out' && this.rawWaiters.size > 0) {
       const messageForWaiters = data === rawData ? msg : { ...data, type };
@@ -576,6 +582,11 @@ export class RemoteControlService implements vscode.Disposable {
         }
       }
     }
+  }
+
+  /** Replaces a refused text in the events already recorded for the tab. */
+  private scrubRefusedText(tabId: string, refusedText: string): void {
+    this.eventLog.rewriteRecent(tabId, createRefusedTextScrubber(refusedText));
   }
 
   private waitForOutbound(

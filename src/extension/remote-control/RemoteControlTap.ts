@@ -14,9 +14,11 @@
 
 export type TapDirection = 'in' | 'out';
 export type TapListener = (tabId: string, direction: TapDirection, message: unknown) => void;
+export type RefusedTextListener = (tabId: string, refusedText: string) => void;
 
 class RemoteControlTap {
   private listener: TapListener | null = null;
+  private refusedTextListener: RefusedTextListener | null = null;
   private readonly observers = new Set<TapListener>();
 
   setListener(listener: TapListener | null): void {
@@ -41,6 +43,23 @@ class RemoteControlTap {
 
   inbound(tabId: string, message: unknown): void {
     this.emit(tabId, 'in', message);
+  }
+
+  setRefusedTextListener(listener: RefusedTextListener | null): void {
+    this.refusedTextListener = listener;
+  }
+
+  /**
+   * A policy refused this text and the chat message about it does not carry it.
+   * Private to Remote Control: not a message, so it reaches no observer and is
+   * never recorded.
+   */
+  forgetRefusedText(tabId: string, refusedText: string): void {
+    try {
+      this.refusedTextListener?.(tabId, refusedText);
+    } catch {
+      // Must never break the chat UI.
+    }
   }
 
   private emit(tabId: string, direction: TapDirection, message: unknown): void {

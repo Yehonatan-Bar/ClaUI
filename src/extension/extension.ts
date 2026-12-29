@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs';
 import { TabManager } from './session/TabManager';
+import { getBlockedPromptsRoot, pruneBlockedPromptFiles } from './blocked-prompt/blockedPromptFile';
 import { SessionStore } from './session/SessionStore';
 import { ProjectAnalyticsStore } from './session/ProjectAnalyticsStore';
 import { PromptHistoryStore } from './session/PromptHistoryStore';
@@ -70,6 +71,9 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   log('Extension activating...');
+
+  // Saved texts of refused prompts expire even when no new prompt is refused.
+  void pruneBlockedPromptFiles(getBlockedPromptsRoot(context.globalStorageUri.fsPath));
 
   // Repair git's env config BEFORE anything spawns a child process. When VS
   // Code is launched from the Codex desktop app, GIT_CONFIG_COUNT arrives but

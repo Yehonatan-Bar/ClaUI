@@ -1,11 +1,13 @@
 /**
  * ClaudeProcessManager against a real child process (a stub CLI): what it
- * records about how a process was started, and how it reports a late exit.
+ * records about how a process was started, and how it treats a late exit and
+ * late output.
  * SessionTab.switchModel() relies on both to keep the conversation.
  */
 import { after, before, test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
+import type { ChildProcess } from 'node:child_process';
 import Module from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -109,4 +111,30 @@ test('the exit of a replaced process is marked superseded; a final stop is not',
   const finalExit = nextExit(manager);
   manager.stop();
   assert.equal((await finalExit).superseded, false);
+});
+
+test('late output counts after a stop, and is dropped once a newer process was spawned', { timeout: 30_000 }, async () => {
+  const manager = createManager();
+  const reported: string[] = [];
+  manager.on('event', (event: { subtype?: string }) => reported.push(String(event.subtype)));
+  const currentChild = () => (manager as unknown as { process: ChildProcess }).process;
+  // Delivered on the child's own stream, so the order does not depend on how fast the kill works.
+  const deliver = (child: ChildProcess, text: string) => child.stdout!.emit('data', Buffer.from(text));
+  const resultLine = (subtype: string) => `${JSON.stringify({ type: 'result', subtype })}\n`;
+
+  await manager.start(startOptions());
+  const firstChild = currentChild();
+  const firstExit = nextExit(manager);
+  manager.stop();
+  deliver(firstChild, resultLine('after-stop'));
+  await firstExit;
+  deliver(firstChild, resultLine('after-exit'));
+  assert.deepEqual(reported, ['after-stop', 'after-exit']);
+
+  await manager.start(startOptions());
+  const [newLineStart, newLineEnd] = [resultLine('current').slice(0, 10), resultLine('current').slice(10)];
+  deliver(currentChild(), newLineStart);
+  deliver(firstChild, resultLine('superseded')); // must not cut into the new process's half line either
+  deliver(currentChild(), newLineEnd);
+  assert.deepEqual(reported, ['after-stop', 'after-exit', 'current']);
 });

@@ -9,7 +9,13 @@ import {
   type ProcessSpawnedInfo,
 } from '../process/ClaudeProcessManager';
 import { StreamDemux } from '../process/StreamDemux';
-import { parsePromptBlockedStreamEvent } from '../process/promptBlock';
+import {
+  parsePromptBlockedResultEvent,
+  parsePromptBlockedStreamEvent,
+  readPromptBlockNoticeIdentity,
+} from '../process/promptBlock';
+import { BlockedPromptDetailsService } from '../blocked-prompt/blockedPromptDetails';
+import { findSessionJsonlPath } from './sessionPathResolver';
 import { ControlProtocol } from '../process/ControlProtocol';
 import { SessionNamer } from './SessionNamer';
 import { SessionSummarizer } from './SessionSummarizer';
@@ -50,7 +56,7 @@ import type {
   ExtensionToWebviewMessage,
   ProviderId,
   WebviewToExtensionMessage,
-  SerializedChatMessage,
+  ForkInitData,
   SessionSummary,
   TabAttentionKind,
   TurnRecord,
@@ -112,6 +118,8 @@ export class SessionTab implements WebviewBridge {
   private readonly demux: StreamDemux;
   private readonly control: ControlProtocol;
   private readonly messageHandler: MessageHandler;
+  /** Text, suspected fragments and saved file of prompts a hook refused. */
+  private readonly blockedPromptDetails: BlockedPromptDetailsService;
   private readonly panel: vscode.WebviewPanel;
 
   private messageCallback: ((msg: WebviewToExtensionMessage) => void) | null = null;
@@ -155,7 +163,7 @@ export class SessionTab implements WebviewBridge {
   /** Per-tab file logger (null if file logging is disabled) */
   private readonly fileLogger: FileLogger | null = null;
   /** Fork initialization data (set before startSession when forking) */
-  private forkInitData: { promptText: string; messages: SerializedChatMessage[] } | null = null;
+  private forkInitData: ForkInitData | null = null;
   /** Lazy-resume state: when set, the CLI process has not been spawned yet
    *  and will be started the first time the user focuses this tab after
    *  TabManager arms the wake (post-restore). */
@@ -376,6 +384,20 @@ export class SessionTab implements WebviewBridge {
     if (logDir) {
       this.messageHandler.setLogDir(logDir);
     }
+    this.blockedPromptDetails = new BlockedPromptDetailsService({
+      globalStoragePath: context.globalStorageUri.fsPath,
+      isFileSavingEnabled: () =>
+        vscode.workspace.getConfiguration('claudeMirror').get<boolean>('blockedPrompt.saveTextFile', true),
+      getWorkspacePath: () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+      findSessionFile: (sessionId) =>
+        findSessionJsonlPath(
+          sessionId,
+          vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+          this.claudeConfigDir ?? undefined,
+        ),
+      log: (message) => this.log(`[Tab ${this.tabNumber}] ${message}`),
+    });
+    this.messageHandler.setBlockedPromptDetails(this.blockedPromptDetails, context.globalStorageUri.fsPath);
     if (this.tokenRatioTracker) {
       this.messageHandler.setTokenRatioTracker(this.tokenRatioTracker);
     }
@@ -976,7 +998,7 @@ export class SessionTab implements WebviewBridge {
   // --- Public API ---
 
   /** Set fork initialization data (must be called before startSession) */
-  setForkInit(init: { promptText: string; messages: SerializedChatMessage[] }): void {
+  setForkInit(init: ForkInitData): void {
     this.forkInitData = init;
   }
 
@@ -1829,6 +1851,7 @@ export class SessionTab implements WebviewBridge {
   /** Start a new CLI session in this tab (Claude by default, Happy when overridden) */
   async startSession(options?: { resume?: string; fork?: boolean; skipReplay?: boolean; truncatedFork?: boolean; cwd?: string; model?: string; defer?: boolean }): Promise<void> {
     this.clearHibernationMarkers('startSession');
+    this.messageHandler.discardPendingBlockedPrompts();
     this.messageHandler.resetTransientStateForHostLifecycle(
       options?.resume
         ? 'SessionTab.startSession(resume)'
@@ -1920,6 +1943,7 @@ export class SessionTab implements WebviewBridge {
         type: 'forkInit',
         promptText: this.forkInitData.promptText,
         messages: this.forkInitData.messages,
+        ...(this.forkInitData.promptWasBlocked ? { promptWasBlocked: true } : {}),
       });
       this.forkInitData = null;
     }
@@ -1961,6 +1985,10 @@ export class SessionTab implements WebviewBridge {
     // Seed the process manager with the resumed id so features that need it
     // before the CLI emits system/init (e.g. edit-and-resend) don't see null.
     this.processManager.seedSessionId(sessionId);
+
+    this.blockedPromptDetails.enrichRestoredMessages(messages, sessionId);
+    // The restored history already holds every block of this session.
+    this.messageHandler.discardPendingBlockedPrompts(sessionId);
 
     if (messages.length > 0) {
       this.log(`[Tab ${this.tabNumber}] Loaded ${messages.length} history messages for resumed session`);
@@ -3010,7 +3038,10 @@ export class SessionTab implements WebviewBridge {
     const cpToolInputs = new Map<number, string>();
 
     // Remote Control follows every CLI (re)spawn: reattach on resume, pause on exit.
-    this.processManager.on('spawned', (info: ProcessSpawnedInfo) => this.remoteControl.handleProcessStarted(info));
+    this.processManager.on('spawned', (info: ProcessSpawnedInfo) => {
+      this.messageHandler.handleConversationProcessStarted(info);
+      this.remoteControl.handleProcessStarted(info);
+    });
     this.processManager.on('ended', (info: ProcessEndedInfo) => this.remoteControl.handleProcessEnded(info));
 
     this.processManager.on('event', (event: CliOutputEvent) => {
@@ -3085,7 +3116,11 @@ export class SessionTab implements WebviewBridge {
       }
       // Diagnostic: log raw result event
       if (event.type === 'result') {
-        tabLog(`[DIAG] result raw: ${JSON.stringify(event).slice(0, 500)}`);
+        // The result of a blocked prompt repeats the notice, refused text included.
+        const resultForLog = parsePromptBlockedResultEvent(event)
+          ? `(blocked prompt, body withheld) num_turns=${(event as { num_turns?: unknown }).num_turns}`
+          : JSON.stringify(event).slice(0, 500);
+        tabLog(`[DIAG] result raw: ${resultForLog}`);
         // Silent-resume: a turn completed cleanly; clear streaming markers.
         this.currentlyStreaming = false;
         this.currentStreamingMessageId = null;
@@ -3147,7 +3182,7 @@ export class SessionTab implements WebviewBridge {
       if (event.type === 'system') {
         const promptBlock = parsePromptBlockedStreamEvent(event);
         if (promptBlock) {
-          this.messageHandler.handlePromptBlocked(promptBlock);
+          this.messageHandler.handlePromptBlocked(promptBlock, readPromptBlockNoticeIdentity(event));
         }
       }
       // Diagnostic: log raw assistant message usage

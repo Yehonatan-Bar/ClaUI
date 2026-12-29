@@ -40,6 +40,10 @@ Exported from `killTree.ts`. Used by all CLI spawn points in the extension. Ever
 | `PythonPhaseRunner.ts` | Cancel/cleanup of Python subprocess |
 | `executeShellCommand.ts` | Particle accelerator shell command cleanup |
 
+## Late output and exit of a replaced process
+
+A killed CLI can deliver stdout and exit after a newer one was spawned. `ClaudeProcessManager` numbers every spawn (`generation`): stdout of a process that a newer spawn replaced is dropped, and its exit is reported with `superseded: true`. After a plain stop or exit with no newer spawn, late output is still processed. Test: `npm run test:model-switch`.
+
 ## Orphan Cleanup
 
 On extension activation, `cleanupOrphanedProcesses()` runs a PowerShell script that:

@@ -3,10 +3,13 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
+  classifyBlockedPromptOrigin,
+  classifyBlockedPromptResult,
   extractApprovalUrl,
   parsePromptBlockedResultEvent,
   parsePromptBlockedStreamEvent,
   parsePromptBlockedTranscriptEntry,
+  readPromptBlockNoticeIdentity,
 } from '../../src/extension/process/promptBlock';
 
 // Fixtures are real CLI output (Claude Code 2.1.348) captured with a local test
@@ -179,4 +182,73 @@ test('extractApprovalUrl takes the first web link and drops trailing punctuation
   assert.equal(extractApprovalUrl('first https://one.test/x then https://two.test/y'), 'https://one.test/x');
   assert.equal(extractApprovalUrl('No link here'), undefined);
   assert.equal(extractApprovalUrl('Not a web link: file:///C:/secret.txt or javascript:alert(1)'), undefined);
+});
+
+test('the CLI-reported prompt position wins over the marker, and keeps the prompt out of the reason', () => {
+  const beforePrompt = 'UserPromptSubmit operation blocked by hook:\nDenied\nOriginal prompt: decoy\n\nOriginal prompt: ';
+  const entry = {
+    type: 'system',
+    subtype: 'informational',
+    content: `${beforePrompt}real prompt`,
+    promptHookNotice: { kind: 'blocked', event: 'UserPromptSubmit', promptAt: beforePrompt.length },
+  };
+  const details = parsePromptBlockedTranscriptEntry(entry);
+  assert.equal(details?.promptText, 'real prompt');
+  assert.equal(details?.reason.includes('real prompt'), false);
+});
+
+test('origin comes from the level the CLI reports; the envelope only names the kind of an automatic prompt', () => {
+  const typed = { automatic: false, originKind: 'typed' };
+  for (const text of ['hello', '<task-notification>x', '<agent-message from="a">x', undefined]) {
+    assert.deepEqual(classifyBlockedPromptOrigin({ level: 'warning', promptEchoed: true, text }), typed);
+    assert.deepEqual(classifyBlockedPromptOrigin({ level: 'warning', promptEchoed: false, text }), typed);
+    assert.deepEqual(classifyBlockedPromptOrigin({ promptEchoed: true, text }), typed, 'older CLI without a level');
+    assert.deepEqual(classifyBlockedPromptOrigin({ promptEchoed: false, text }), { automatic: false, originKind: 'unknown' });
+  }
+  const kindAtNotice = (text?: string) => classifyBlockedPromptOrigin({ level: 'notice', promptEchoed: false, text });
+  assert.deepEqual(kindAtNotice('<task-notification>x'), { automatic: true, originKind: 'task-notification' });
+  assert.deepEqual(kindAtNotice('<agent-message from="a">x'), { automatic: true, originKind: 'agent-message' });
+  assert.deepEqual(kindAtNotice('wake-up'), { automatic: true, originKind: 'other-automatic' });
+  assert.deepEqual(kindAtNotice(), { automatic: true, originKind: 'other-automatic' });
+});
+
+// Captured from CLI 2.1.355 (paths and ids replaced): a typed prompt that starts with a machine envelope.
+test('real stream event and session record: same uuid, level and prompt, snake_case and camelCase', () => {
+  const [streamEvent] = readJsonLines('stream-typed-envelope.jsonl');
+  const record = readJsonLines('transcript-typed-envelope.jsonl').find((entry) => entry.type === 'system');
+  const expected = {
+    reason: 'Probe policy refused this prompt (synthetic test)',
+    promptText: '<task-notification> synthetic probe prompt typed by the user',
+  };
+  assert.deepEqual(parsePromptBlockedStreamEvent(streamEvent), expected);
+  assert.deepEqual(parsePromptBlockedTranscriptEntry(record), expected);
+  const identity = readPromptBlockNoticeIdentity(streamEvent);
+  assert.deepEqual(identity, readPromptBlockNoticeIdentity(record));
+  assert.equal(identity.level, 'warning');
+  assert.ok(identity.uuid && identity.sessionId);
+});
+
+test('the stream event\'s prompt_at is used, not only the marker', () => {
+  const beforePrompt = 'UserPromptSubmit operation blocked by hook:\nDenied\nOriginal prompt: decoy\n\nOriginal prompt: ';
+  const details = parsePromptBlockedStreamEvent({
+    type: 'system',
+    subtype: 'informational',
+    content: `${beforePrompt}real prompt`,
+    prompt_hook_notice: { kind: 'blocked', event: 'UserPromptSubmit', prompt_at: beforePrompt.length },
+  });
+  assert.equal(details?.promptText, 'real prompt');
+});
+
+test('a result with turns is a real turn, also right after a mid-turn block', () => {
+  const [, closingResult] = readJsonLines('stream-json-decision.jsonl');
+  const realResult = { type: 'result', subtype: 'success', num_turns: 4, result: 'done' };
+
+  assert.equal(classifyBlockedPromptResult(realResult, true).action, 'not-blocked');
+  assert.equal(classifyBlockedPromptResult(realResult, false).action, 'not-blocked');
+  assert.equal(classifyBlockedPromptResult(closingResult, true).action, 'close');
+  const missedNotice = classifyBlockedPromptResult(closingResult, false);
+  assert.equal(missedNotice.action, 'announce-and-close');
+  assert.equal(missedNotice.promptBlock?.promptText, REFUSED_PROMPT);
+  // An older CLI may leave num_turns out; the open notice still decides.
+  assert.equal(classifyBlockedPromptResult({ type: 'result', subtype: 'success', result: '' }, true).action, 'close');
 });

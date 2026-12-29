@@ -476,6 +476,14 @@ export interface OpenFileRequest {
   filePath: string;
 }
 
+/** Open the saved text of a refused prompt, optionally with one fragment selected. */
+export interface OpenBlockedPromptFileRequest {
+  type: 'openBlockedPromptFile';
+  /** Must be a file inside ClaUi's own blocked-prompts folder; anything else is refused. */
+  filePath: string;
+  range?: BlockedPromptFileRange;
+}
+
 export interface OpenUrlRequest {
   type: 'openUrl';
   url: string;
@@ -515,6 +523,8 @@ export interface ForkFromMessageRequest {
   promptText: string;
   /** Conversation history up to (but not including) the fork message */
   messages: SerializedChatMessage[];
+  /** `promptText` was refused by a hook: Remote Control must not record it. */
+  promptWasBlocked?: boolean;
 }
 
 export interface SetPermissionModeRequest {
@@ -1376,6 +1386,7 @@ export type WebviewToExtensionMessage =
   | OpenPlanDocsRequest
   | PlanApprovalResponseMessage
   | OpenFileRequest
+  | OpenBlockedPromptFileRequest
   | OpenUrlRequest
   | OpenFeedbackRequest
   | FeedbackActionRequest
@@ -2041,15 +2052,77 @@ export interface CompactFailedMessage {
   error?: string;
 }
 
+/** What a locally detected fragment of a refused prompt looks like. */
+export type BlockedPromptSuspectKind =
+  | 'private-key'
+  | 'api-key'
+  | 'cloud-credential'
+  | 'database-credential'
+  | 'jwt'
+  | 'webhook'
+  | 'secret'
+  | 'israeli-id'
+  | 'payment-card'
+  | 'email'
+  | 'internal-address'
+  | 'phone'
+  | 'url'
+  | 'instruction-phrase';
+
+export type BlockedPromptSuspectConfidence = 'high' | 'medium' | 'low';
+
+/** A selection in the saved text file. Lines and columns start at 1; the end column is exclusive. */
+export interface BlockedPromptFileRange {
+  startLine: number;
+  startColumn: number;
+  endLine: number;
+  endColumn: number;
+}
+
+/**
+ * A fragment of a refused prompt that looks sensitive. A local guess: the
+ * security policy does not report what triggered the block.
+ */
+export interface BlockedPromptSuspect {
+  kind: BlockedPromptSuspectKind;
+  /** Hebrew name of the kind, for display. */
+  label: string;
+  confidence: BlockedPromptSuspectConfidence;
+  /** Position in the refused text (UTF-16 offsets, end exclusive). */
+  start: number;
+  end: number;
+  /** Text around the match, whitespace collapsed, clipped with an ellipsis. */
+  before: string;
+  match: string;
+  after: string;
+  /** Where the fragment is in the saved text file, when there is one. */
+  fileRange?: BlockedPromptFileRange;
+}
+
 /**
  * Why a user prompt never reached the model: a `UserPromptSubmit` hook (for
- * example an organization security policy) refused it.
+ * example an organization security policy) refused it. The refused text, the
+ * fragments and the file path are for the local chat UI only; Remote Control
+ * gets an allow-list (`remote-control/core/blockedPromptRedaction.ts`).
  */
 export interface PromptBlockInfo {
   /** Reason text supplied by the hook. Empty when the hook gave none. */
   reason: string;
   /** Link the hook offers for appealing the block (first http(s) URL in the reason). */
   approvalUrl?: string;
+  /** True when the CLI submitted the prompt on its own (the user did not type it). */
+  automatic?: boolean;
+  originKind?: 'typed' | 'task-notification' | 'agent-message' | 'other-automatic' | 'unknown';
+  /** The refusal came from a session this tab no longer shows: bare notice, no text. */
+  fromOtherSession?: boolean;
+  /** Where the refused text came from; 'unavailable' when it could not be recovered. */
+  textSource?: 'notice' | 'session-file' | 'unavailable';
+  /** Length of the refused text in characters. */
+  textLength?: number;
+  /** Locally suspected fragments. Absent when the text was not scanned, empty when nothing was found. */
+  suspects?: BlockedPromptSuspect[];
+  /** Saved copy of the refused text, when one was written. */
+  filePath?: string;
 }
 
 /**
@@ -2066,6 +2139,20 @@ export interface PromptBlockedMessage {
   approvalUrl?: string;
   /** The refused prompt as the CLI received it; used to find its chat bubble. */
   promptText?: string;
+  /** True when the CLI submitted the prompt on its own: it gets a bubble of its own. */
+  automatic?: boolean;
+  originKind?: PromptBlockInfo['originKind'];
+  /** The refusal came from a session this tab no longer shows: it gets a bubble of its own, without text. */
+  fromOtherSession?: boolean;
+  textSource?: PromptBlockInfo['textSource'];
+  /** Length of the refused text in characters. */
+  textLength?: number;
+  /** Locally suspected fragments of the refused text. */
+  suspects?: BlockedPromptSuspect[];
+  /** Saved copy of the refused text, when one was written. */
+  filePath?: string;
+  /** When the hook refused the prompt (epoch ms). */
+  blockedAtMs?: number;
 }
 
 /**
@@ -2139,12 +2226,18 @@ export interface CustomSnippetSettingsMessage {
   text: string;
 }
 
-export interface ForkInitMessage {
-  type: 'forkInit';
+/** What a forked tab starts with. */
+export interface ForkInitData {
   /** The prompt text to place in the input area */
   promptText: string;
   /** Conversation history to display (already truncated at fork point) */
   messages: SerializedChatMessage[];
+  /** `promptText` was refused by a hook: Remote Control must not record it. */
+  promptWasBlocked?: boolean;
+}
+
+export interface ForkInitMessage extends ForkInitData {
+  type: 'forkInit';
 }
 
 export interface FileSearchResultMessage {

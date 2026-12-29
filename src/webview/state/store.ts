@@ -70,7 +70,7 @@ import type {
 } from '../../extension/multiparticipant/MultiParticipantProtocol';
 import type { AdventureBeat } from '../components/Vitals/adventure/types';
 import { deriveTurnHistoryFromMessages } from '../utils/turnVitals';
-import { findBlockedPromptTargetIndex } from '../utils/promptBlock';
+import { findBlockedPromptTargetIndex, isStandaloneBlockedPrompt } from '../utils/promptBlock';
 import type { AchievementLang } from '../components/Achievements/achievementI18n';
 import type { AuditEvent, SecretProtectionSettings } from '../../shared/secret-protection/types';
 import type {
@@ -882,7 +882,7 @@ export interface AppState {
   dropPendingCompact: () => void;
   /** A UserPromptSubmit hook refused the prompt just submitted: flag its
    *  bubble as blocked, or add a flagged bubble when it was never displayed. */
-  markPromptBlocked: (data: { reason: string; approvalUrl?: string; promptText?: string }) => void;
+  markPromptBlocked: (data: PromptBlockInfo & { promptText?: string; blockedAtMs?: number }) => void;
   setToolActivity: (detail: string | null) => void;
   setThinkingEffort: (effort: string | null) => void;
   setActivitySummary: (summary: { shortLabel: string; fullSummary: string } | null) => void;
@@ -2437,10 +2437,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     }),
 
-  markPromptBlocked: ({ reason, approvalUrl, promptText }) =>
+  markPromptBlocked: ({ promptText, blockedAtMs, ...blockInfo }) =>
     set((state) => {
-      const blockInfo: PromptBlockInfo = { reason, approvalUrl };
-      const targetIndex = findBlockedPromptTargetIndex(state.messages, promptText);
+      const isStandalone = isStandaloneBlockedPrompt({ blocked: blockInfo });
+      const targetIndex = findBlockedPromptTargetIndex(state.messages, promptText, isStandalone);
       if (targetIndex >= 0) {
         const messages = state.messages.slice();
         messages[targetIndex] = { ...messages[targetIndex], blocked: blockInfo };
@@ -2449,11 +2449,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       // The refused prompt has no bubble (it was not typed in this chat, or
       // its bubble is gone): add one so the block is never silent.
       const blockedMessage: ChatMessage = {
-        id: `user-blocked-${Date.now()}`,
+        id: `user-blocked-${Date.now()}-${state.messages.length}`,
         role: 'user',
         content: [{ type: 'text', text: promptText ?? '' }],
-        timestamp: Date.now(),
-        source: 'input',
+        timestamp: blockedAtMs ?? Date.now(),
+        // 'auto-prompt' keeps Edit, Fork and prompt navigation away from a
+        // prompt the user did not type.
+        source: isStandalone ? 'auto-prompt' : 'input',
         blocked: blockInfo,
       };
       return { messages: [...state.messages, blockedMessage] };

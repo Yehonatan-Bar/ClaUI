@@ -14,7 +14,9 @@ import type { EventLog } from './EventLog';
  *  - sessionEnded                                               -> session_ended
  *  - error without the turn ever starting                       -> error
  *  - promptBlocked (a UserPromptSubmit hook refused the prompt)  -> error
- *    (`error` carries the first line of the hook's reason)
+ *    (`error` carries the first line of the hook's reason). A refused automatic
+ *    prompt (`automatic: true`), or one of a session the tab has left
+ *    (`fromOtherSession: true`), is not the caller's, so the wait goes on.
  *  - nothing started within startGraceMs and tab idle            -> idle
  *  - overall timeout                                            -> timeout
  */
@@ -132,6 +134,12 @@ export function armTurnWaiter(log: EventLog, opts: TurnWaitOptions): ArmedTurnWa
         }
         break;
       case 'promptBlocked': {
+        // A background agent's report (or another prompt the CLI submitted on
+        // its own) was refused, or one of a session the tab has left: the
+        // caller's own turn is still running.
+        if (data.automatic === true || data.fromOtherSession === true) {
+          break;
+        }
         // A UserPromptSubmit hook (e.g. an organization security policy)
         // refused the prompt: nothing reached the model and no reply will come.
         started = true;

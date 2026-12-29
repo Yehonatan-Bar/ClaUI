@@ -15,7 +15,14 @@ import { deriveTurnFromAssistantMessage } from '../../utils/turnVitals';
 import { resolveDir } from '../../hooks/useRtlDetection';
 import { getClaudeModelLabel } from '../../utils/claudeModelDisplay';
 import { formatMessageTimestamp } from '../../utils/messageTimestamp';
-import { isOpenableApprovalUrl, reasonWithoutApprovalUrl } from '../../utils/promptBlock';
+import {
+  isAutomaticBlockedPrompt,
+  isStandaloneBlockedPrompt,
+  isUnknownOriginBlockedPrompt,
+  isOpenableApprovalUrl,
+  reasonWithoutApprovalUrl,
+} from '../../utils/promptBlock';
+import { BlockedPromptDetails, BlockedPromptOriginChip, BlockedPromptOtherSessionChip, BlockedPromptText } from './BlockedPromptDetails';
 import { isPastAnimationBudget } from '../../utils/animationBudget';
 
 interface MessageBubbleProps {
@@ -68,7 +75,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
     const myIdx = allMessages.findIndex(m => m.id === message.id);
     if (myIdx < 0) return null;
     // Find the boundary: next user message or end of array
-    const nextUserIdx = allMessages.findIndex((m, i) => i > myIdx && m.role === 'user');
+    // (a refused automatic prompt can appear in the middle of a turn; it does not end it)
+    const nextUserIdx = allMessages.findIndex(
+      (m, i) => i > myIdx && m.role === 'user' && !isStandaloneBlockedPrompt(m),
+    );
     const endIdx = nextUserIdx >= 0 ? nextUserIdx : allMessages.length;
     // Check ALL assistant messages in this turn (there can be multiple:
     // one with tool_use blocks, one with the text response after tool execution)
@@ -289,8 +299,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
   // simply got no answer.
   const promptBlock = isUser ? message.blocked : undefined;
   const blockedReasonText = promptBlock
-    ? reasonWithoutApprovalUrl(promptBlock.reason, promptBlock.approvalUrl)
+    ? reasonWithoutApprovalUrl(String(promptBlock.reason ?? ''), promptBlock.approvalUrl)
     : '';
+  // Not typed by the user: a background agent's report, another session's message.
+  const isAutomaticBlock = !!promptBlock && isAutomaticBlockedPrompt(message);
+  const isUnknownOriginBlock = !!promptBlock && isUnknownOriginBlockedPrompt(message);
   const blockedApprovalUrl = promptBlock && isOpenableApprovalUrl(promptBlock.approvalUrl)
     ? promptBlock.approvalUrl
     : undefined;
@@ -309,7 +322,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
         />
       )}
       <div className="message-role">
-        <span className="message-role-name">{isUser ? 'You' : 'Assistant'}</span>
+        <span className="message-role-name">{isAutomaticBlock ? 'Automatic' : isUnknownOriginBlock ? 'Unknown origin' : isUser ? 'You' : 'Assistant'}</span>
+        {promptBlock && isAutomaticBlock && <BlockedPromptOriginChip originKind={promptBlock.originKind} />}
+        {promptBlock?.fromOtherSession && <BlockedPromptOtherSessionChip />}
         {isProcessMessage && (
           <span
             className="process-badge"
@@ -471,9 +486,22 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
           </div>
           <div className="babel-fish-user-line">
             <span className="babel-fish-user-label">Claude Code received:</span>
-            <TextBlockRenderer text={textContent} forceLtr={forceLtr} />
+            {promptBlock ? (
+              <BlockedPromptText text={textContent} blockInfo={promptBlock} forceLtr={forceLtr} />
+            ) : (
+              <TextBlockRenderer text={textContent} forceLtr={forceLtr} />
+            )}
           </div>
         </div>
+      ) : promptBlock ? (
+        <>
+          <BlockedPromptText text={textContent} blockInfo={promptBlock} forceLtr={forceLtr} />
+          {contentBlocks
+            .filter((block) => block.type !== 'text')
+            .map((block, index) => (
+              <ContentBlockRenderer key={`blocked-${index}`} block={block} forceLtr={forceLtr} />
+            ))}
+        </>
       ) : isShowingTranslation ? (
         <div dir={rtlLanguageDir}>
           <TextBlockRenderer text={translations[message.id]} forceLtr={forceLtr} />
@@ -509,6 +537,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
               בקש אישור
             </button>
           )}
+          <BlockedPromptDetails blockInfo={promptBlock} />
         </div>
       )}
       {!isUser && message.interrupted && (

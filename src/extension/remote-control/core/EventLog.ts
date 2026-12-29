@@ -39,6 +39,10 @@ export const LIVE_ONLY_EVENT_TYPES = new Set<string>([
   'requestMemoryStream',
 ]);
 
+/** How far back `rewriteRecent` goes in one tab. */
+const REWRITE_MAX_EVENTS = 500;
+const REWRITE_MAX_AGE_MS = 10 * 60 * 1000;
+
 export type EventListener = (event: RemoteEvent) => void;
 
 export class EventLog {
@@ -80,6 +84,32 @@ export class EventLog {
       }
     }
     return event;
+  }
+
+  /**
+   * Replace the data of a tab's recent stored events. An event is replaced by a
+   * copy, never changed: one already handed to a caller stays as it was.
+   * Returns how many were replaced.
+   */
+  rewriteRecent(tabId: string, transform: (data: unknown) => unknown, now = Date.now()): number {
+    let checkedCount = 0;
+    let replacedCount = 0;
+    for (let i = this.buffer.length - 1; i >= 0 && checkedCount < REWRITE_MAX_EVENTS; i--) {
+      const event = this.buffer[i];
+      if (now - Date.parse(event.time) > REWRITE_MAX_AGE_MS) {
+        break;
+      }
+      if (event.tabId !== tabId) {
+        continue;
+      }
+      checkedCount++;
+      const data = transform(event.data);
+      if (data !== event.data) {
+        this.buffer[i] = { ...event, data };
+        replacedCount++;
+      }
+    }
+    return replacedCount;
   }
 
   subscribe(listener: EventListener): () => void {

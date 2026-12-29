@@ -1250,7 +1250,7 @@ export function registerCommands(
     // Fork conversation from a specific message (opens a new tab)
     vscode.commands.registerCommand(
       'claudeMirror.forkFromMessage',
-      async (sessionId: string, forkMessageIndex: number, promptText: string, messages: SerializedChatMessage[]) => {
+      async (sessionId: string, forkMessageIndex: number, promptText: string, messages: SerializedChatMessage[], promptWasBlocked = false) => {
         const sourceMetadata = sessionStore.getSession(sessionId);
         const sourceProvider = sourceMetadata?.provider ?? 'claude';
         const sourceProfile = profileForSession(sessionId);
@@ -1262,7 +1262,7 @@ export function registerCommands(
           applyProfileToTab(tab, sourceProfile);
         }
         try {
-          tab.setForkInit({ promptText, messages: messages || [] });
+          tab.setForkInit({ promptText, messages: messages || [], promptWasBlocked });
 
           // Fork at index 0: start a fresh session (no history to keep)
           if (forkMessageIndex === 0) {

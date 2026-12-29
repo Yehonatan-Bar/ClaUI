@@ -3,6 +3,7 @@ import type { ContentBlock } from '../types/stream-json';
 import type { SerializedChatMessage } from '../types/webview-messages';
 import { findSessionJsonlPath } from './sessionPathResolver';
 import { parsePromptBlockedTranscriptEntry } from '../process/promptBlock';
+import { BlockedPromptRecoveryIndex } from '../blocked-prompt/blockedPromptRecovery';
 
 export interface ReadSessionOptions {
   /**
@@ -67,6 +68,9 @@ export class ConversationReader {
     }>();
     // Track the order in which assistant message IDs appear
     const assistantOrder: string[] = [];
+    // Finds the text of refused prompts the CLI did not echo in its notice. Built
+    // only for chat display: other readers must never see refused text.
+    const recoveryIndex = options.includeBlockedPrompts ? new BlockedPromptRecoveryIndex() : undefined;
 
     for (const line of lines) {
       let entry: Record<string, unknown>;
@@ -77,6 +81,7 @@ export class ConversationReader {
       }
 
       const type = entry.type as string;
+      const recovery = recoveryIndex?.add(entry);
 
       if (type === 'user') {
         // Flush any pending assistant messages before this user message
@@ -146,10 +151,10 @@ export class ConversationReader {
         // Entries are chronological, so the last one marks when the message finished
         // (the live path stamps a message when it finalizes, not when it starts).
         existing.timestamp = this.parseEntryTimestamp(entry) ?? existing.timestamp;
-      } else if (type === 'system' && options.includeBlockedPrompts) {
-        // A prompt a UserPromptSubmit hook refused has no `user` entry; the
-        // CLI only keeps it inside its block notice. Rebuild the bubble from
-        // there so the user still sees what was sent and why it was refused.
+      } else if (type === 'system' && recovery) {
+        // A prompt a UserPromptSubmit hook refused has no `user` entry. Rebuild
+        // the bubble from the block notice, or from the queue record when the
+        // CLI submitted the prompt on its own and did not echo it.
         const promptBlock = parsePromptBlockedTranscriptEntry(entry);
         if (!promptBlock) continue;
 
@@ -160,10 +165,17 @@ export class ConversationReader {
         messages.push({
           id: `history-blocked-${messages.length}`,
           role: 'user',
-          content: [{ type: 'text', text: promptBlock.promptText ?? '' }],
+          content: [{ type: 'text', text: recovery.text ?? '' }],
           timestamp: this.resolveTimestamp(this.parseEntryTimestamp(entry), messages),
-          source: 'input',
-          blocked: { reason: promptBlock.reason, approvalUrl: promptBlock.approvalUrl },
+          source: recovery.automatic ? 'auto-prompt' : 'input',
+          blocked: {
+            reason: promptBlock.reason,
+            approvalUrl: promptBlock.approvalUrl,
+            automatic: recovery.automatic,
+            originKind: recovery.originKind,
+            textSource: recovery.textSource,
+            ...(recovery.text !== undefined ? { textLength: recovery.text.length } : {}),
+          },
         });
       }
     }

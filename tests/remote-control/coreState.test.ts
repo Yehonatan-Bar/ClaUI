@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { BLOCKED_PROMPT_PLACEHOLDER, withholdBlockedPromptText } from '../../src/extension/remote-control/core/blockedPromptRedaction';
+import * as fs from 'fs';
+import * as path from 'path';
+import { BlockedPromptDetailsService } from '../../src/extension/blocked-prompt/blockedPromptDetails';
+import { parsePromptBlockedStreamEvent, readPromptBlockNoticeIdentity } from '../../src/extension/process/promptBlock';
+import { BLOCKED_PROMPT_PLACEHOLDER, createRefusedTextScrubber, withholdBlockedPromptText } from '../../src/extension/remote-control/core/blockedPromptRedaction';
+import { BlockedPromptPublisher } from '../../src/extension/blocked-prompt/blockedPromptPublisher';
+import { remoteControlTap } from '../../src/extension/remote-control/RemoteControlTap';
 import { EventLog } from '../../src/extension/remote-control/core/EventLog';
 import { TabStateTracker } from '../../src/extension/remote-control/core/TabStateTracker';
 import { armTurnWaiter } from '../../src/extension/remote-control/core/TurnWaiter';
@@ -200,6 +206,160 @@ test('event payloads: the text of a blocked prompt is withheld, everything else 
   assert.equal(withholdBlockedPromptText('forkInit', ordinaryData), ordinaryData);
 });
 
+test('tracker: a refused automatic prompt is its own entry and never flags the caller\'s prompt', () => {
+  const tracker = new TabStateTracker();
+  tracker.ingestOutbound('t', { type: 'userMessage', content: [{ type: 'text', text: 'my question' }] });
+  tracker.ingestOutbound('t', { type: 'promptBlocked', reason: 'r', automatic: true, promptText: 'my question' });
+  const transcript = tracker.getTranscript('t');
+  assert.equal(transcript.length, 2);
+  assert.equal(transcript[0].blocked, undefined);
+  assert.equal(extractText(transcript[0].content), 'my question');
+  assert.equal(transcript[1].blocked, true);
+  assert.equal(transcript[1].source, 'auto-prompt', 'wait_for_idle still counts from the caller\'s own prompt');
+  assert.equal(extractText(transcript[1].content), BLOCKED_PROMPT_PLACEHOLDER);
+});
+
+test('event payloads: only allow-listed facts about a blocked prompt leave the machine', () => {
+  const secretFields = {
+    promptText: 'SECRET text',
+    suspects: [{ kind: 'email', label: 'x', start: 1, end: 2, before: 'SECRET before', match: 'SECRET match', after: 'SECRET after' }],
+    filePath: 'C:\\SECRET\\blocked.txt',
+    fieldAddedLater: 'SECRET future',
+  };
+  const shareable = { reason: 'r', approvalUrl: 'https://example.test/a', automatic: true, originKind: 'task-notification', textSource: 'session-file', textLength: 11 };
+  const expected = { ...shareable, suspectCount: 1, hasFile: true };
+
+  assert.deepEqual(withholdBlockedPromptText('promptBlocked', { ...shareable, ...secretFields }), expected);
+
+  for (const type of ['conversationHistory', 'forkInit', 'forkFromMessage']) {
+    const event = withholdBlockedPromptText(type, {
+      messages: [{ id: 'b', role: 'user', timestamp: 5, source: 'auto-prompt', content: [{ type: 'text', text: 'SECRET text' }], original: 'SECRET', blocked: { ...shareable, ...secretFields } }],
+    });
+    assert.deepEqual(event.messages, [
+      { id: 'b', role: 'user', timestamp: 5, source: 'auto-prompt', content: [{ type: 'text', text: BLOCKED_PROMPT_PLACEHOLDER }], blocked: expected },
+    ]);
+  }
+
+  assert.deepEqual(
+    withholdBlockedPromptText('openBlockedPromptFile', { filePath: 'C:\\SECRET\\blocked.txt', range: { startLine: 1 } }),
+    { hasRange: true },
+  );
+});
+
+test('event payloads: a fork of a blocked prompt loses its text in both directions', () => {
+  const refusedText = 'SECRET refused text';
+  const messages = [{ id: 'u1', role: 'user', content: 'q' }];
+  for (const type of ['forkFromMessage', 'forkInit']) {
+    const event = withholdBlockedPromptText(type, { sessionId: 's', promptText: refusedText, messages, promptWasBlocked: true });
+    assert.deepEqual(event, { sessionId: 's', promptText: BLOCKED_PROMPT_PLACEHOLDER, messages, promptWasBlocked: true });
+    const ordinary = { sessionId: 's', promptText: 'fork text', messages };
+    assert.equal(withholdBlockedPromptText(type, ordinary), ordinary, 'an ordinary fork is recorded unchanged');
+  }
+});
+
+test('event log: the refused text is scrubbed from what was recorded before the refusal', () => {
+  const log = new EventLog();
+  const refused = 'SECRET customer list\nwith two lines';
+  const record = (tabId: string, direction: 'in' | 'out' | 'system', type: string, data: unknown) => log.record({ tabId, direction, type, data });
+  const handedOut = record('t', 'in', 'sendMessage', { text: refused });
+  record('t', 'out', 'userMessage', { content: [{ type: 'text', text: `${refused}\r\n` }], source: 'input' });
+  record('t', 'in', 'editAndResend', { text: `Please: SECRET customer list\r\nwith two lines, thanks` });
+  record('t', 'out', 'assistantMessage', { content: [{ type: 'text', text: 'unrelated' }] });
+  record('other', 'in', 'sendMessage', { text: refused });
+
+  assert.equal(log.rewriteRecent('t', createRefusedTextScrubber(refused)), 3);
+  assert.equal(JSON.stringify(log.query(0, { tabId: 't' })).includes('SECRET'), false);
+  const [sent, shown, resent, reply] = log.query(0, { tabId: 't' });
+  assert.deepEqual(sent.data, { text: BLOCKED_PROMPT_PLACEHOLDER });
+  assert.deepEqual(shown.data, { content: [{ type: 'text', text: BLOCKED_PROMPT_PLACEHOLDER }], source: 'input' });
+  assert.deepEqual(resent.data, { text: BLOCKED_PROMPT_PLACEHOLDER });
+  assert.deepEqual(reply.data, { content: [{ type: 'text', text: 'unrelated' }] });
+  assert.deepEqual([sent.seq, sent.type, sent.time], [handedOut.seq, handedOut.type, handedOut.time]);
+  assert.deepEqual(handedOut.data, { text: refused }, 'an event object handed out before is not changed');
+  assert.deepEqual(log.query(0, { tabId: 'other' })[0].data, { text: refused }, 'other tabs are untouched');
+});
+
+test('event log scrub: values cut at recording, short texts, structure, and the look-back limit', () => {
+  const longText = Array.from({ length: 900 }, (_, index) => `word${index}`).join(' ');
+  const log = new EventLog();
+  log.record({ tabId: 't', direction: 'in', type: 'sendMessage', data: { text: longText } });
+  log.record({ tabId: 't', direction: 'in', type: 'sendMessage', data: { text: `Intro first. ${longText}` } });
+  assert.equal(log.rewriteRecent('t', createRefusedTextScrubber(longText)), 2);
+
+  // A short text is replaced only where it is the whole value, and never in identifiers.
+  const scrubShort = createRefusedTextScrubber('text');
+  const block = { type: 'text', text: 'some text here' };
+  assert.equal(scrubShort(block), block);
+  assert.deepEqual(scrubShort({ type: 'text', text: 'text' }), { type: 'text', text: BLOCKED_PROMPT_PLACEHOLDER });
+  assert.equal(createRefusedTextScrubber('  ')(block), block);
+
+  const scrub = createRefusedTextScrubber('a refused prompt text');
+  const old = new EventLog();
+  old.record({ tabId: 't', direction: 'in', type: 'sendMessage', data: { text: 'a refused prompt text' } });
+  assert.equal(old.rewriteRecent('t', scrub, Date.now() + 11 * 60 * 1000), 0);
+  for (let i = 0; i < 500; i++) old.record({ tabId: 't', direction: 'out', type: 'x', data: i });
+  assert.equal(old.rewriteRecent('t', scrub), 0);
+});
+
+test('tracker: a refused text that is sent again is redacted again by its own refusal', () => {
+  const refusedText = 'summarize the confidential file';
+  const tracker = new TabStateTracker();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    tracker.ingestOutbound('t', { type: 'userMessage', content: [{ type: 'text', text: refusedText }] });
+    tracker.ingestOutbound('t', { type: 'promptBlocked', reason: 'r', promptText: refusedText });
+  }
+  const transcript = tracker.getTranscript('t');
+  assert.deepEqual(transcript.map((entry) => entry.blocked), [true, true]);
+  assert.equal(JSON.stringify(transcript).includes(refusedText), false);
+});
+
+test('a late refusal from another session touches neither the caller\'s prompt nor its wait', async () => {
+  const late = { type: 'promptBlocked', reason: 'r', automatic: false, originKind: 'typed', textSource: 'unavailable', fromOtherSession: true };
+  const tracker = new TabStateTracker();
+  tracker.ingestOutbound('tab', { type: 'userMessage', content: [{ type: 'text', text: 'my question' }] });
+  tracker.ingestOutbound('tab', late);
+  const transcript = tracker.getTranscript('tab');
+  assert.equal(transcript[0].blocked, undefined);
+  assert.equal(transcript[1].blocked, true);
+
+  const h = harness();
+  const w = h.arm();
+  h.out('processBusy', { busy: true });
+  h.out('promptBlocked', withholdBlockedPromptText('promptBlocked', late));
+  h.out('processBusy', { busy: false });
+  assert.equal((await w.promise).status, 'completed');
+});
+
+/** The `promptBlocked` message for the captured refusal of a typed prompt that starts with "<task-notification>". */
+function typedEnvelopeBlock(): Record<string, unknown> {
+  const fixturePath = path.join(__dirname, '..', 'fixtures', 'prompt-block', 'stream-typed-envelope.jsonl');
+  const streamEvent = JSON.parse(fs.readFileSync(fixturePath, 'utf8').split('\n')[0]);
+  const promptBlock = parsePromptBlockedStreamEvent(streamEvent);
+  assert.ok(promptBlock);
+  const service = new BlockedPromptDetailsService({
+    globalStoragePath: '', isFileSavingEnabled: () => false, getWorkspacePath: () => undefined, findSessionFile: () => null, log: () => undefined,
+  });
+  let message: Record<string, unknown> | undefined;
+  service.describeLiveBlock(promptBlock, readPromptBlockNoticeIdentity(streamEvent), (details) => {
+    message = { type: 'promptBlocked', ...details };
+  });
+  assert.ok(message);
+  return message;
+}
+
+test('tracker: a typed prompt that starts with a machine envelope is flagged in place', () => {
+  const blockMessage = typedEnvelopeBlock();
+  const typedText = String(blockMessage.promptText);
+  assert.ok(typedText.startsWith('<task-notification>'));
+  const tracker = new TabStateTracker();
+  tracker.ingestOutbound('t', { type: 'userMessage', content: [{ type: 'text', text: typedText }] });
+  tracker.ingestOutbound('t', blockMessage);
+  const transcript = tracker.getTranscript('t');
+  assert.equal(transcript.length, 1, 'no extra entry');
+  assert.equal(transcript[0].blocked, true);
+  assert.equal(JSON.stringify(transcript).includes(typedText), false, 'the typed text is not readable any more');
+});
+
 test('tracker pending approvals: plan, question details and clearing', () => {
   const tracker = new TabStateTracker();
   tracker.ingestOutbound('t', {
@@ -342,6 +502,27 @@ test('turn waiter: a prompt blocked by a hook reports error, not completed', asy
   assert.equal(outcome.error, 'Prompt blocked by a UserPromptSubmit hook');
 });
 
+test('turn waiter: a typed prompt that starts with a machine envelope reports error', async () => {
+  const h = harness();
+  const w = h.arm();
+  h.out('processBusy', { busy: true });
+  const { type: _type, ...data } = typedEnvelopeBlock();
+  h.out('promptBlocked', withholdBlockedPromptText('promptBlocked', data));
+  h.out('processBusy', { busy: false });
+  assert.equal((await w.promise).status, 'error');
+});
+
+test('turn waiter: a refused automatic prompt does not end the caller\'s own turn', async () => {
+  const h = harness();
+  const w = h.arm();
+  h.out('processBusy', { busy: true });
+  h.out('promptBlocked', { reason: 'Blocked by the test policy', automatic: true });
+  h.out('processBusy', { busy: false });
+  const outcome = await w.promise;
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.error, undefined);
+});
+
 test('turn waiter: completion with a pending approval reports awaiting_approval', async () => {
   const h = harness();
   const waiter = h.arm();
@@ -369,4 +550,42 @@ test('event log: long-poll with an aborted signal returns at once', async () => 
   const started = Date.now();
   assert.deepEqual(await log.waitForEvents(0, {}, 10, 5000, controller.signal), []);
   assert.ok(Date.now() - started < 200);
+});
+
+test('a refusal from another session scrubs the recorded events, and its text is neither recorded nor observed', () => {
+  const refusedText = 'a synthetic refused prompt text';
+  const log = new EventLog();
+  const observed: unknown[] = [];
+  // Wired as in RemoteControlService and MessageHandler.
+  remoteControlTap.setListener((tabId, direction, message) => {
+    const { type, ...data } = message as { type: string };
+    log.record({ tabId, direction, type, data });
+  });
+  remoteControlTap.setRefusedTextListener((tabId, text) => {
+    log.rewriteRecent(tabId, createRefusedTextScrubber(text));
+  });
+  const removeObserver = remoteControlTap.addObserver((_tabId, _direction, message) => observed.push(message));
+  try {
+    const publisher = new BlockedPromptPublisher({
+      getCurrentSessionId: () => 'current-session',
+      post: (message) => remoteControlTap.outbound('t', message),
+      forgetRefusedText: (text) => remoteControlTap.forgetRefusedText('t', text),
+      log: () => undefined,
+    });
+    remoteControlTap.inbound('t', { type: 'sendMessage', text: refusedText });
+    observed.length = 0;
+    publisher.handleNotice({ reason: 'r', promptText: refusedText }, { uuid: 'u', level: 'warning', sessionId: 'replaced-session' });
+
+    const events = log.query(0, { tabId: 't' });
+    assert.deepEqual(events.map((event) => event.type), ['sendMessage', 'promptBlocked']);
+    assert.deepEqual(events[0].data, { text: BLOCKED_PROMPT_PLACEHOLDER });
+    assert.equal(JSON.stringify(events).includes(refusedText), false);
+    assert.equal(observed.length, 1);
+    assert.equal(JSON.stringify(observed).includes(refusedText), false);
+  } finally {
+    removeObserver();
+    remoteControlTap.setListener(null);
+    remoteControlTap.setRefusedTextListener(null);
+  }
+  assert.doesNotThrow(() => remoteControlTap.forgetRefusedText('t', refusedText), 'without Remote Control it does nothing');
 });

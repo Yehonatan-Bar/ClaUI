@@ -2,6 +2,25 @@
   "$comment": "Bundled What's New entries shown after an update (toast + in-panel banner). Add ONE entry per release that ships user-visible features; bug-fix-only releases get no entry and stay silent. 'version' is the EARLIEST extension version allowed to show the entry (vsce publish patch may assign a higher number, that is fine). 'id' must be unique and must never change once shipped. Newest entries can go anywhere in the list; the extension sorts by version.",
   "announcements": [
     {
+      "id": "2026-12-29-blocked-prompt-details",
+      "version": "0.1.258",
+      "date": "2026-12-29",
+      "title": "See what was blocked",
+      "titleHe": "לראות מה נחסם",
+      "highlights": [
+        "A message blocked by a security policy now shows its text, also for automatic messages such as a background agent's report.",
+        "Click the file link in the blocked message to open the full text. The file is kept 30 days, outside your project.",
+        "Fragments that look sensitive are highlighted with the text around them. This is a local guess: the policy does not say what triggered the block.",
+        "To stop saving the file, turn off the setting claudeMirror.blockedPrompt.saveTextFile."
+      ],
+      "highlightsHe": [
+        "הודעה שנחסמה על ידי מדיניות אבטחה מציגה עכשיו את הטקסט שלה, גם בהודעות אוטומטיות כמו דוח של סוכן רקע.",
+        "לחצו על הקישור לקובץ בהודעה החסומה כדי לפתוח את הטקסט המלא. הקובץ נשמר 30 יום, מחוץ לפרויקט.",
+        "קטעים שנראים רגישים מודגשים יחד עם הטקסט שסביבם. זה ניחוש מקומי: המדיניות לא מדווחת מה גרם לחסימה.",
+        "כדי להפסיק לשמור את הקובץ, כבו את ההגדרה claudeMirror.blockedPrompt.saveTextFile."
+      ]
+    },
+    {
       "id": "2026-12-23-sleep-button",
       "version": "0.1.257",
       "date": "2026-12-23",

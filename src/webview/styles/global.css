@@ -9612,6 +9612,127 @@ html, body, #root {
   background: var(--vscode-button-hoverBackground);
 }
 
+/* A refused prompt the user did not type (a background agent's report, another
+   session's message): the chip tells it apart from the user's own prompts. */
+.prompt-blocked-origin-chip {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+  text-transform: none;
+  background: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
+  color: var(--vscode-foreground);
+}
+
+/* The refused text, always plain text. */
+.prompt-blocked-text {
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.prompt-blocked-text.collapsed {
+  max-height: calc(8 * 1.45em);
+  overflow: hidden;
+}
+
+.prompt-blocked-mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  font-weight: 700;
+  background: color-mix(in srgb, #facc15 45%, transparent);
+  color: var(--vscode-foreground);
+  outline: 1px solid color-mix(in srgb, #facc15 80%, transparent);
+}
+
+.prompt-blocked-link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.prompt-blocked-link-btn:hover {
+  text-decoration: underline;
+}
+
+.prompt-blocked-text-area > .prompt-blocked-link-btn {
+  margin-top: 4px;
+}
+
+.prompt-blocked-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-top: 8px;
+}
+
+.prompt-blocked-small-btn {
+  padding: 1px 8px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 30%, transparent);
+  background: transparent;
+  color: var(--vscode-foreground);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.prompt-blocked-hint {
+  margin-top: 4px;
+  opacity: 0.8;
+}
+
+.prompt-blocked-suspects {
+  margin-top: 10px;
+}
+
+.prompt-blocked-suspects-title {
+  font-weight: 700;
+}
+
+.prompt-blocked-suspect {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 18%, transparent);
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.prompt-blocked-suspect:hover:enabled {
+  background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+}
+
+.prompt-blocked-suspect:disabled {
+  cursor: default;
+}
+
+.prompt-blocked-suspect-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.prompt-blocked-suspect-context {
+  display: block;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
 /* Pulsing animation for live streaming badges */
 .thinking-effort-live {
   animation: thinking-effort-pulse 1.5s ease-in-out infinite;

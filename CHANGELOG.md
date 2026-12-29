@@ -1,5 +1,16 @@
 # ClaUi - Changelog
 
+## v0.1.259 - 2026-12-29
+
+**Feature: a blocked prompt shows what was blocked**
+
+- When a security hook (`UserPromptSubmit`) refuses a prompt, the blocked bubble shows the refused text, also for messages the user did not type (a background agent's report, a message from another session). Those are headed "Automatic" and get a bubble of their own; they no longer mark an unrelated prompt as blocked or leave an empty bubble
+- A link opens a text file with the full text. Files live in the extension's storage, outside the project, and are deleted after 30 days. `claudeMirror.blockedPrompt.saveTextFile` turns them off
+- Fragments that look sensitive (keys, passwords, Israeli ID and card numbers, e-mails, phones, internal addresses, links, instruction-like phrases) are listed with the text around them and marked in the text; a click opens the file with the fragment selected. This is a local guess: the policy does not report what triggered the block
+- The refused text, the fragments and the file path stay on this machine: Remote Control gets an allow-list of facts and counts, and the logs hold no text or path
+- When a prompt is refused in the middle of a running turn, that turn's result is recorded normally, and a Remote Control caller waiting for it no longer gets an error
+- Tests: `npm run test:prompt-block`. Detail: `Kingdom_of_Claudes_Beloved_MDs/BLOCKED_PROMPT_NOTICE.md`
+
 ## v0.1.258 - 2026-12-23
 
 **Feature: one-click Sleep button**

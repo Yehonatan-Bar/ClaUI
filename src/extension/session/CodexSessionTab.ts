@@ -24,6 +24,7 @@ import type { AchievementService } from '../achievements/AchievementService';
 import type { SkillGenService } from '../skillgen/SkillGenService';
 import type {
   ExtensionToWebviewMessage,
+  ForkInitData,
   SerializedChatMessage,
   SessionSummary,
   TabAttentionKind,
@@ -104,7 +105,7 @@ export class CodexSessionTab implements WebviewBridge, CodexSessionController {
   /** Auto-generated name produced before Codex emits thread.started (avoid title overwrite race). */
   private deferredAutoSessionName: string | null = null;
   /** Fork initialization data (history snapshot + prompt text) for new forked tabs */
-  private forkInitData: { promptText: string; messages: SerializedChatMessage[] } | null = null;
+  private forkInitData: ForkInitData | null = null;
   /** Lazy-resume state: when set, the Codex CLI has not been spawned yet
    *  and will be started the first time the user focuses this tab after
    *  TabManager arms the wake (post-restore). */
@@ -526,6 +527,7 @@ export class CodexSessionTab implements WebviewBridge, CodexSessionController {
         type: 'forkInit',
         promptText: this.forkInitData.promptText,
         messages: this.forkInitData.messages,
+        ...(this.forkInitData.promptWasBlocked ? { promptWasBlocked: true } : {}),
       });
       this.forkInitData = null;
     }
@@ -1058,7 +1060,7 @@ export class CodexSessionTab implements WebviewBridge, CodexSessionController {
     this.panel.dispose();
   }
 
-  setForkInit(init: { promptText: string; messages: SerializedChatMessage[] }): void {
+  setForkInit(init: ForkInitData): void {
     this.forkInitData = init;
   }
 

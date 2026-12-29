@@ -28,7 +28,10 @@ import type { TokenUsageRatioTracker } from '../session/TokenUsageRatioTracker';
 import type { DeveloperUsageReporter } from '../usage/DeveloperUsageReporter';
 import type { CheckpointManager } from '../session/CheckpointManager';
 import { parseUsageLimitError } from '../process/usageLimitParser';
-import { parsePromptBlockedResultEvent, type PromptBlockDetails } from '../process/promptBlock';
+import type { PromptBlockDetails, PromptBlockNoticeIdentity } from '../process/promptBlock';
+import type { BlockedPromptDetailsService } from '../blocked-prompt/blockedPromptDetails';
+import { BlockedPromptPublisher } from '../blocked-prompt/blockedPromptPublisher';
+import { getBlockedPromptsRoot, resolveBlockedPromptFile } from '../blocked-prompt/blockedPromptFile';
 import { AuthManager } from '../auth/AuthManager';
 import type { ClaudeAccountProfile } from '../auth/ClaudeAccountProfileStore';
 import { BugReportService } from '../feedback/BugReportService';
@@ -43,6 +46,7 @@ import type {
   AdventureBeatMessage,
   ExtensionToWebviewMessage,
   DlpMessageMetadata,
+  BlockedPromptFileRange,
   McpConfigPaths,
   McpMutationRecord,
   McpServerInfo,
@@ -66,6 +70,7 @@ import type {
   PermissionResult,
 } from '../types/stream-json';
 import type { PermissionRequestPayload } from '../process/ClaudeProcessManager';
+import { remoteControlTap } from '../remote-control/RemoteControlTap';
 import type { DlpDecision } from '../../shared/secret-protection/types';
 
 /**
@@ -288,9 +293,16 @@ export class MessageHandler {
   private manualCompactClosing = false;
   /** Context size after the last manual compaction (compact_boundary post_tokens). */
   private manualCompactPostTokens: number | null = null;
-  /** True between the CLI's "prompt blocked by hook" notice and the empty
-   *  `result` that closes it. That result is not a conversation turn. */
-  private promptBlockedClosing = false;
+  /** Shows prompts a UserPromptSubmit hook refused, and recognizes the empty
+   *  `result` that closes one: that result is not a conversation turn. */
+  private readonly blockedPrompts = new BlockedPromptPublisher({
+    getCurrentSessionId: () => this.processManager.currentSessionId,
+    post: (message) => this.webview.postMessage(message),
+    forgetRefusedText: (text) => remoteControlTap.forgetRefusedText(this.tabId, text),
+    log: (message) => this.log(message),
+  });
+  /** Folder the refused-text files live under (extension global storage). */
+  private blockedPromptStoragePath: string | null = null;
   private exitPlanApproveResumeFallbackCycleId: number | null = null;
   /** True while the CLI is between messageStart and result (assistant turn in progress) */
   private inAssistantTurn = false;
@@ -502,10 +514,28 @@ export class MessageHandler {
   }
 
   dispose(): void {
+    this.discardPendingBlockedPrompts();
     this.resetTransientStateForHostLifecycle('handler dispose', {
       notifyWebview: false,
     });
     this.stopMemoryStream();
+  }
+
+  setBlockedPromptDetails(service: BlockedPromptDetailsService, globalStoragePath: string): void {
+    this.blockedPrompts.setDetails(service);
+    this.blockedPromptStoragePath = globalStoragePath;
+  }
+
+  /** The conversation is about to be replaced, or `loadedSessionId` was just loaded:
+   *  drop block notices still being prepared. */
+  discardPendingBlockedPrompts(loadedSessionId?: string): void {
+    this.blockedPrompts.conversationReplaced(loadedSessionId);
+  }
+
+  /** A CLI process is up: pending block notices survive only when it continues the same session,
+   *  and the closing result of the previous process is not waited for any more. */
+  handleConversationProcessStarted(info: { resumeSessionId: string | null; fork: boolean }): void {
+    this.blockedPrompts.processStarted(info);
   }
 
   /** Attach a SessionNamer for auto-generating tab titles */
@@ -2155,6 +2185,7 @@ export class MessageHandler {
             });
             break;
           }
+          this.discardPendingBlockedPrompts();
           // Sync CLI override with provider dropdown before starting
           this.syncProviderOverrideForNewSession();
           this.processManager
@@ -2198,6 +2229,7 @@ export class MessageHandler {
           break;
 
         case 'resumeSession':
+          this.discardPendingBlockedPrompts();
           this.clearUsageLimitState('resumeSession', { notifyWebview: true, clearQueuedPrompt: true });
           this.clearScheduledPromptState(true);
           this.firstMessageSent = false;
@@ -2222,6 +2254,7 @@ export class MessageHandler {
           break;
 
         case 'forkSession':
+          this.discardPendingBlockedPrompts();
           this.clearUsageLimitState('forkSession', { notifyWebview: true, clearQueuedPrompt: true });
           this.clearScheduledPromptState(true);
           this.firstMessageSent = false;
@@ -3366,7 +3399,8 @@ export class MessageHandler {
             msg.sessionId,
             msg.forkMessageIndex,
             msg.promptText,
-            msg.messages || []
+            msg.messages || [],
+            msg.promptWasBlocked === true
           );
           break;
 
@@ -3564,6 +3598,10 @@ export class MessageHandler {
         case 'openFile':
           this.log(`Opening file in editor: "${msg.filePath}"`);
           void this.handleOpenFile(msg.filePath);
+          break;
+
+        case 'openBlockedPromptFile':
+          void this.handleOpenBlockedPromptFile(msg.filePath, msg.range);
           break;
 
         case 'openUrl':
@@ -5844,7 +5882,7 @@ export class MessageHandler {
         }
         // Same for a blocked prompt whose closing result never arrived: the
         // result of this real turn must be recorded normally.
-        this.promptBlockedClosing = false;
+        this.blockedPrompts.turnStarted();
         this.toolBlockNames.clear();
         this.toolBlockContexts.clear();
         this.currentAdventureArtifacts.clear();
@@ -6047,13 +6085,14 @@ export class MessageHandler {
 
     // Neither is the result that closes a prompt a UserPromptSubmit hook
     // refused: nothing reached the model. The result repeats the block notice,
-    // so it is also the fallback when the notice event itself was missed.
-    const promptBlockFromResult = parsePromptBlockedResultEvent(event);
-    if (this.promptBlockedClosing || promptBlockFromResult) {
-      if (!this.promptBlockedClosing && promptBlockFromResult) {
-        this.postPromptBlocked(promptBlockFromResult);
-      }
-      this.promptBlockedClosing = false;
+    // so it is also the fallback when the notice event itself was missed. A
+    // prompt refused in the middle of a running turn has no result of its own:
+    // that turn's result (num_turns above 0) is handled normally below.
+    const blockedPromptResult = this.blockedPrompts.handleResult(event);
+    if (blockedPromptResult === 'ignore') {
+      return;
+    }
+    if (blockedPromptResult === 'close') {
       this.finishBlockedPrompt(event, source);
       return;
     }
@@ -6725,26 +6764,48 @@ export class MessageHandler {
 
   /** The CLI reported that a UserPromptSubmit hook (for example an organization
    *  security policy) refused the prompt that was just submitted. Tell the
-   *  webview so the prompt is shown as blocked, and open the window in which
-   *  the empty closing result is consumed (see promptBlockedClosing). */
-  handlePromptBlocked(promptBlock: PromptBlockDetails): void {
-    this.promptBlockedClosing = true;
-    this.postPromptBlocked(promptBlock);
+   *  webview so the prompt is shown as blocked. */
+  handlePromptBlocked(promptBlock: PromptBlockDetails, notice: PromptBlockNoticeIdentity): void {
+    this.blockedPrompts.handleNotice(promptBlock, notice);
   }
 
-  private postPromptBlocked(promptBlock: PromptBlockDetails): void {
-    // The prompt text stays out of the log: a policy refused it for a reason.
-    const reasonFirstLine = promptBlock.reason.split('\n', 1)[0].slice(0, 160);
-    this.log(
-      `Prompt blocked by a UserPromptSubmit hook: reason="${reasonFirstLine}" ` +
-      `approvalUrl=${promptBlock.approvalUrl ? 'yes' : 'no'} promptEchoed=${promptBlock.promptText !== undefined}`,
-    );
-    this.webview.postMessage({
-      type: 'promptBlocked',
-      reason: promptBlock.reason,
-      approvalUrl: promptBlock.approvalUrl,
-      promptText: promptBlock.promptText,
-    });
+  /** Open the saved text of a refused prompt, with the clicked fragment selected.
+   *  The path comes from the webview, so it is accepted only inside our folder.
+   *  Neither the path nor the text is logged. */
+  private async handleOpenBlockedPromptFile(filePath: unknown, range: BlockedPromptFileRange | undefined): Promise<void> {
+    const resolvedPath = this.blockedPromptStoragePath
+      ? resolveBlockedPromptFile(getBlockedPromptsRoot(this.blockedPromptStoragePath), filePath)
+      : null;
+    if (resolvedPath === null) {
+      this.log('Rejected a blocked-prompt file outside the blocked-prompts folder');
+      return;
+    }
+    const warnFileMissing = (): void => {
+      void vscode.window.showWarningMessage('הקובץ עם הטקסט שנחסם כבר לא קיים. קבצים כאלה נמחקים אחרי 30 יום.');
+    };
+    if (resolvedPath === 'missing') {
+      warnFileMissing();
+      return;
+    }
+    try {
+      const document = await vscode.workspace.openTextDocument(vscode.Uri.file(resolvedPath));
+      const editor = await vscode.window.showTextDocument(document);
+      const positions = [range?.startLine, range?.startColumn, range?.endLine, range?.endColumn];
+      if (range && positions.every((position) => Number.isInteger(position) && (position as number) >= 1)) {
+        const selection = new vscode.Selection(
+          range.startLine - 1,
+          range.startColumn - 1,
+          range.endLine - 1,
+          range.endColumn - 1,
+        );
+        editor.selection = selection;
+        editor.revealRange(selection, vscode.TextEditorRevealType.InCenter);
+      }
+      this.log(`Opened a blocked-prompt file (selection=${range ? 'yes' : 'no'})`);
+    } catch {
+      this.log('Opening a blocked-prompt file failed');
+      warnFileMissing();
+    }
   }
 
   /** Close a blocked prompt: mark the tab idle without recording a
@@ -6802,7 +6863,7 @@ export class MessageHandler {
     this.exitPlanModeReopenCount = 0;
     this.manualCompactClosing = false;
     this.manualCompactPostTokens = null;
-    this.promptBlockedClosing = false;
+    this.discardPendingBlockedPrompts();
     this.activitySummarizer?.reset();
     this.adventureInterpreter?.reset();
     this.turnRecords = [];

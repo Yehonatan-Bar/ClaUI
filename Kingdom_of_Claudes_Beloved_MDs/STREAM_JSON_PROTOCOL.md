@@ -280,7 +280,7 @@ Emitted when a turn fails.
 
 A `UserPromptSubmit` hook (for example an organization security policy) can
 refuse a prompt. Nothing reaches the model; the CLI emits two events and goes
-idle (verified against CLI 2.1.348):
+idle (verified against CLI 2.1.348 and 2.1.355):
 
 ```json
 {
@@ -289,7 +289,9 @@ idle (verified against CLI 2.1.348):
   "level": "warning",
   "content": "UserPromptSubmit operation blocked by hook:\n<reason>\n\nOriginal prompt: <prompt>",
   "prevent_continuation": true,
-  "prompt_submit_outcome": { "kind": "blocked_by_hook", "prompt_kept": false, "reason": "<reason>" }
+  "prompt_submit_outcome": { "kind": "blocked_by_hook", "prompt_kept": false, "reason": "<reason>" },
+  "prompt_hook_notice": { "kind": "blocked", "event": "UserPromptSubmit", "reason_at": 44, "reason_end": 93, "prompt_at": 112, "content_length": 130 },
+  "uuid": "<same as the session-file entry>"
 }
 ```
 
@@ -306,8 +308,12 @@ idle (verified against CLI 2.1.348):
 
 The session file gets one `system` / `informational` entry with
 `promptSubmitEnding.ending.kind: "blocked_by_hook"` and no `user` entry for the
-refused prompt. ClaUi marks the prompt's bubble as blocked and records no turn
-for the closing `result`. See `BLOCKED_PROMPT_NOTICE.md`.
+refused prompt. The stdout event and that entry share one `uuid`. For a prompt the
+CLI submitted on its own (a background agent's report, another session's message)
+the notice has `level: "notice"`, no `Original prompt:` part and no `prompt_at`, and a prompt
+refused in the middle of a turn has no closing `num_turns: 0` result. ClaUi marks
+the prompt as blocked and records no turn for the closing `result`. See
+`BLOCKED_PROMPT_NOTICE.md`.
 
 ---
 

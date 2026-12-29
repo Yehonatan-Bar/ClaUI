@@ -551,6 +551,12 @@
      "type": "SerializedChatMessage[]",
      "optional": false,
      "doc": "Conversation history up to (but not including) the fork message"
+    },
+    {
+     "name": "promptWasBlocked",
+     "type": "boolean",
+     "optional": true,
+     "doc": "`promptText` was refused by a hook: Remote Control must not record it."
     }
    ]
   },
@@ -961,6 +967,24 @@
      "optional": false
     }
    ]
+  },
+  {
+   "type": "openBlockedPromptFile",
+   "interface": "OpenBlockedPromptFileRequest",
+   "fields": [
+    {
+     "name": "filePath",
+     "type": "string",
+     "optional": false,
+     "doc": "Must be a file inside ClaUi's own blocked-prompts folder; anything else is refused."
+    },
+    {
+     "name": "range",
+     "type": "BlockedPromptFileRange",
+     "optional": true
+    }
+   ],
+   "doc": "Open the saved text of a refused prompt, optionally with one fragment selected."
   },
   {
    "type": "openCodexLogin",
@@ -3506,19 +3530,9 @@
   {
    "type": "forkInit",
    "interface": "ForkInitMessage",
-   "fields": [
-    {
-     "name": "promptText",
-     "type": "string",
-     "optional": false,
-     "doc": "The prompt text to place in the input area"
-    },
-    {
-     "name": "messages",
-     "type": "SerializedChatMessage[]",
-     "optional": false,
-     "doc": "Conversation history to display (already truncated at fork point)"
-    }
+   "fields": [],
+   "extends": [
+    "ForkInitData"
    ]
   },
   {
@@ -4663,6 +4677,52 @@
      "type": "string",
      "optional": true,
      "doc": "The refused prompt as the CLI received it; used to find its chat bubble."
+    },
+    {
+     "name": "automatic",
+     "type": "boolean",
+     "optional": true,
+     "doc": "True when the CLI submitted the prompt on its own: it gets a bubble of its own."
+    },
+    {
+     "name": "originKind",
+     "type": "PromptBlockInfo['originKind']",
+     "optional": true
+    },
+    {
+     "name": "fromOtherSession",
+     "type": "boolean",
+     "optional": true,
+     "doc": "The refusal came from a session this tab no longer shows: it gets a bubble of its own, without text."
+    },
+    {
+     "name": "textSource",
+     "type": "PromptBlockInfo['textSource']",
+     "optional": true
+    },
+    {
+     "name": "textLength",
+     "type": "number",
+     "optional": true,
+     "doc": "Length of the refused text in characters."
+    },
+    {
+     "name": "suspects",
+     "type": "BlockedPromptSuspect[]",
+     "optional": true,
+     "doc": "Locally suspected fragments of the refused text."
+    },
+    {
+     "name": "filePath",
+     "type": "string",
+     "optional": true,
+     "doc": "Saved copy of the refused text, when one was written."
+    },
+    {
+     "name": "blockedAtMs",
+     "type": "number",
+     "optional": true,
+     "doc": "When the hook refused the prompt (epoch ms)."
     }
    ],
    "doc": "The CLI reported that a `UserPromptSubmit` hook blocked the prompt that was just submitted, so nothing was sent to the model. The webview marks the matching user bubble as blocked (or adds one when the prompt was never displayed) and shows the reason."

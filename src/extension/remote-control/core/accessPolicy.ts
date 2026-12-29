@@ -260,6 +260,7 @@ export const SENSITIVE_UI_ACTIONS = new Set<string>([
   'osFileDragStarted',
   'resolveOsDroppedFiles',
   'openFile',
+  'openBlockedPromptFile',
   'openUrl',
   'openHtmlPreview',
   'openTerminal',

@@ -229,13 +229,22 @@ export class TabStateTracker {
         // A hook refused the prompt. Mark its entry (same matching rule as the
         // chat UI) and withhold the text: remote callers are often other models.
         const refusedPromptText = typeof msg.promptText === 'string' ? msg.promptText : undefined;
-        const blockedEntryIndex = findBlockedPromptTargetIndex(rec.transcript, refusedPromptText);
+        // A prompt the CLI submitted on its own is an entry of its own; it never
+        // flags a prompt the caller sent. Same for one of a session the tab left.
+        const isStandalone = msg.automatic === true || msg.fromOtherSession === true;
+        const blockedEntryIndex = findBlockedPromptTargetIndex(rec.transcript, refusedPromptText, isStandalone);
         if (blockedEntryIndex >= 0) {
           const blockedEntry = rec.transcript[blockedEntryIndex];
           blockedEntry.content = blockedPromptContent();
           blockedEntry.blocked = true;
         } else {
-          this.push(rec, { role: 'user', content: blockedPromptContent(), time: Date.now(), source: 'input', blocked: true });
+          this.push(rec, {
+            role: 'user',
+            content: blockedPromptContent(),
+            time: Date.now(),
+            source: isStandalone ? 'auto-prompt' : 'input',
+            blocked: true,
+          });
         }
         break;
       }

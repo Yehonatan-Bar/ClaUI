@@ -10,8 +10,11 @@
  *  - the session transcript (JSONL): a `system` / `informational` entry with
  *    `promptSubmitEnding.ending.kind === 'blocked_by_hook'`
  *
- * The refused prompt is NOT written as a `user` transcript entry. Its text only
- * survives inside the notice itself, after an "Original prompt: " marker.
+ * The refused prompt is NOT written as a `user` transcript entry. A prompt the
+ * user typed is echoed inside the notice itself, after an "Original prompt: "
+ * marker. A prompt the CLI submitted on its own (a background agent's report,
+ * another session's message, a timer) is not echoed; its text is recovered from
+ * the session file by `blocked-prompt/blockedPromptRecovery.ts`.
  *
  * Pure module (no vscode / fs imports) so it can be unit-tested.
  */
@@ -66,7 +69,16 @@ export function extractApprovalUrl(reason: string): string | undefined {
  * reason ("[<command>]: <reason>"), so the structured reason is preferred
  * whenever the CLI provides one.
  */
-function buildDetails(noticeText: string | undefined, structuredReason: string | undefined): PromptBlockDetails {
+function buildDetails(
+  fullNoticeText: string | undefined,
+  structuredReason: string | undefined,
+  echoedPromptIndex?: number,
+): PromptBlockDetails {
+  // The CLI may say exactly where the echoed prompt starts; that beats looking
+  // for the marker, and keeps the prompt out of a reason read from the notice.
+  const hasEchoIndex =
+    fullNoticeText !== undefined && echoedPromptIndex !== undefined && echoedPromptIndex <= fullNoticeText.length;
+  const noticeText = hasEchoIndex ? fullNoticeText.slice(0, echoedPromptIndex) : fullNoticeText;
   let reasonFromNotice = '';
   let promptText: string | undefined;
 
@@ -92,6 +104,10 @@ function buildDetails(noticeText: string | undefined, structuredReason: string |
     } else {
       reasonFromNotice = noticeBody.trim();
     }
+  }
+
+  if (hasEchoIndex) {
+    promptText = fullNoticeText.slice(echoedPromptIndex);
   }
 
   const reason = (structuredReason ?? '').trim() || reasonFromNotice;
@@ -121,7 +137,7 @@ export function parsePromptBlockedStreamEvent(event: unknown): PromptBlockDetail
   if (!isBlocked) {
     return null;
   }
-  return buildDetails(noticeText, asString(outcome?.reason));
+  return buildDetails(noticeText, asString(outcome?.reason), readEchoedPromptIndex(record));
 }
 
 /**
@@ -160,5 +176,90 @@ export function parsePromptBlockedTranscriptEntry(entry: unknown): PromptBlockDe
   if (!isBlocked) {
     return null;
   }
-  return buildDetails(noticeText, asString(submitEnding?.reason));
+  return buildDetails(noticeText, asString(submitEnding?.reason), readEchoedPromptIndex(record));
+}
+
+/**
+ * Position of the echoed prompt inside the notice text, when the CLI reports
+ * one: `prompt_hook_notice.prompt_at` on stdout, `promptHookNotice.promptAt` in
+ * the session file.
+ */
+function readEchoedPromptIndex(record: Record<string, unknown>): number | undefined {
+  const promptAt = asRecord(record.prompt_hook_notice)?.prompt_at ?? asRecord(record.promptHookNotice)?.promptAt;
+  return typeof promptAt === 'number' && Number.isInteger(promptAt) && promptAt > 0 ? promptAt : undefined;
+}
+
+/** Fields of a block notice that identify it, the same on stdout and in the session file. */
+export interface PromptBlockNoticeIdentity {
+  uuid?: string;
+  /** 'warning' for a prompt the user typed, 'notice' for one the CLI submitted on its own. */
+  level?: string;
+  sessionId?: string;
+}
+
+export function readPromptBlockNoticeIdentity(event: unknown): PromptBlockNoticeIdentity {
+  const record = asRecord(event) ?? {};
+  return {
+    uuid: asString(record.uuid),
+    level: asString(record.level),
+    sessionId: asString(record.session_id) ?? asString(record.sessionId),
+  };
+}
+
+/** Who submitted a refused prompt. */
+export type BlockedPromptOriginKind = 'typed' | 'task-notification' | 'agent-message' | 'other-automatic' | 'unknown';
+
+const AGENT_MESSAGE_TAG = /^\s*<agent-message[\s>]/;
+const TASK_NOTIFICATION_TAG = /^\s*<task-notification[\s>]/;
+
+/**
+ * Tell a prompt the user typed from one the CLI submitted on its own. Only the
+ * CLI's own word counts: level "notice" means automatic. The text never decides
+ * it, because anyone can type a text that starts with a machine envelope; the
+ * envelope only names the kind of a prompt already known to be automatic. A
+ * notice without a level (older CLI) is handled like a typed prompt; when it
+ * does not echo the prompt either, its origin is reported as unknown.
+ */
+export function classifyBlockedPromptOrigin(input: {
+  level?: string;
+  promptEchoed: boolean;
+  text?: string;
+}): { automatic: boolean; originKind: BlockedPromptOriginKind } {
+  if (input.level !== 'notice') {
+    return { automatic: false, originKind: input.level || input.promptEchoed ? 'typed' : 'unknown' };
+  }
+  const text = input.text ?? '';
+  if (TASK_NOTIFICATION_TAG.test(text)) {
+    return { automatic: true, originKind: 'task-notification' };
+  }
+  return { automatic: true, originKind: AGENT_MESSAGE_TAG.test(text) ? 'agent-message' : 'other-automatic' };
+}
+
+/** What a `result` event means for a blocked prompt. */
+export type BlockedPromptResultAction =
+  /** An ordinary turn's result: handle it normally. */
+  | 'not-blocked'
+  /** Closes a blocked prompt whose notice was already shown. */
+  | 'close'
+  /** Closes a blocked prompt whose notice event was missed: show it now. */
+  | 'announce-and-close';
+
+/**
+ * A prompt can be refused in the middle of a running turn. That turn goes on,
+ * and its own result (`num_turns` above 0) must be recorded as a real turn even
+ * though a block notice was seen just before it.
+ */
+export function classifyBlockedPromptResult(
+  event: unknown,
+  awaitingClosingResult: boolean,
+): { action: BlockedPromptResultAction; promptBlock: PromptBlockDetails | null } {
+  const turnCount = asRecord(event)?.num_turns;
+  if (typeof turnCount === 'number' && turnCount > 0) {
+    return { action: 'not-blocked', promptBlock: null };
+  }
+  const promptBlock = parsePromptBlockedResultEvent(event);
+  if (awaitingClosingResult) {
+    return { action: 'close', promptBlock };
+  }
+  return { action: promptBlock ? 'announce-and-close' : 'not-blocked', promptBlock };
 }

@@ -17,6 +17,7 @@ import { getModelMaxContext } from '../../utils/modelContextLimits';
 import { useOutsideClick } from '../../hooks/useOutsideClick';
 import { useFileDrop, readFileAsBase64 } from '../../hooks/useFileDrop';
 import type { FileDropPayload } from '../../hooks/useFileDrop';
+import { isStandaloneBlockedPrompt } from '../../utils/promptBlock';
 
 const FOCUS_INPUT_POINTER_GUARD_MS = 280;
 
@@ -240,7 +241,8 @@ export const InputArea: React.FC = () => {
     if (state.promptHistory.length > 0) return; // Already seeded
     const userTexts: string[] = [];
     for (const msg of state.messages) {
-      if (msg.role !== 'user') continue;
+      // A refused prompt that was not typed in this conversation is shown as a user bubble too.
+      if (msg.role !== 'user' || isStandaloneBlockedPrompt(msg)) continue;
       const textParts = msg.content
         .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
         .map((b) => b.text);

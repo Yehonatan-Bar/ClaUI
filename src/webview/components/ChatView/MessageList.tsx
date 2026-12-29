@@ -8,7 +8,7 @@ import { ToolUseBlock } from './ToolUseBlock';
 import { BtwContextMenu } from './BtwContextMenu';
 import { BtwPopup } from './BtwPopup';
 import { formatMessageTimestamp } from '../../utils/messageTimestamp';
-import { toTranscriptMessageIndex } from '../../utils/promptBlock';
+import { isStandaloneBlockedPrompt, toTranscriptMessageIndex } from '../../utils/promptBlock';
 
 /**
  * If the right-clicked element is (inside) a clickable link, return its target
@@ -124,6 +124,7 @@ export const MessageList: React.FC<MessageListProps> = ({ onScrollFractionChange
       forkMessageIndex: toTranscriptMessageIndex(state.messages, messageIndex),
       promptText: messageText,
       messages: messagesBeforeFork,
+      ...(state.messages[messageIndex].blocked ? { promptWasBlocked: true } : {}),
     });
   }, []);
 
@@ -213,7 +214,8 @@ export const MessageList: React.FC<MessageListProps> = ({ onScrollFractionChange
     const msgs = state.messages;
     const myIdx = msgs.findIndex(m => m.id === messageId);
     if (myIdx < 0) return null;
-    const nextUserIdx = msgs.findIndex((m, i) => i > myIdx && m.role === 'user');
+    // A refused automatic prompt can appear in the middle of a turn; it does not end it.
+    const nextUserIdx = msgs.findIndex((m, i) => i > myIdx && m.role === 'user' && !isStandaloneBlockedPrompt(m));
     const endIdx = nextUserIdx >= 0 ? nextUserIdx : msgs.length;
     for (let i = myIdx + 1; i < endIdx; i++) {
       if (msgs[i].role === 'assistant') {

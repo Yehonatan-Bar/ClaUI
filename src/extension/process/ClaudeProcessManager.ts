@@ -367,6 +367,12 @@ export class ClaudeProcessManager extends EventEmitter {
     this.stdoutBuffer = '';
 
     child.stdout!.on('data', (chunk: Buffer) => {
+      // A killed CLI can still deliver output after a newer one was spawned. It
+      // would mix into the shared stdoutBuffer and pass for output of the new
+      // process. Compared by generation and not by `this.process`: after a plain
+      // stop or exit nothing replaced the process, and its last output (the
+      // final `result` can follow the exit event) still counts.
+      if (generation !== this.generation) return;
       this.handleStdoutChunk(chunk);
     });
 

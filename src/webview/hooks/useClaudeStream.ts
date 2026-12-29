@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useAppStore } from '../state/store';
 import type { ExtensionToWebviewMessage } from '../../extension/types/webview-messages';
 import type { ContentBlock } from '../../extension/types/stream-json';
+import { describePromptBlockedForLog } from '../utils/promptBlock';
 
 /** VS Code API handle - acquired once on webview load */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -193,7 +194,9 @@ export function useClaudeStream(): void {
 
       // Log all non-streaming events
       if (msg.type !== 'streamingText' && msg.type !== 'toolUseInput') {
-        console.log(`%c[STREAM] ${msg.type}`, 'color: cyan; font-weight: bold', JSON.parse(JSON.stringify(msg)));
+        // Refused text, fragments and the file path stay out of the console too.
+        const loggedMessage = msg.type === 'promptBlocked' ? describePromptBlockedForLog(msg) : JSON.parse(JSON.stringify(msg));
+        console.log(`%c[STREAM] ${msg.type}`, 'color: cyan; font-weight: bold', loggedMessage);
       }
 
       const logState = (label: string) => {
@@ -861,6 +864,14 @@ export function useClaudeStream(): void {
             reason: msg.reason,
             approvalUrl: msg.approvalUrl,
             promptText: msg.promptText,
+            automatic: msg.automatic,
+            originKind: msg.originKind,
+            fromOtherSession: msg.fromOtherSession,
+            textSource: msg.textSource,
+            textLength: msg.textLength,
+            suspects: msg.suspects,
+            filePath: msg.filePath,
+            blockedAtMs: msg.blockedAtMs,
           });
           break;
 

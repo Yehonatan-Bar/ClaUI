@@ -57,6 +57,14 @@ claude-code-mirror/
 |   |   |   +-- whatsNewCore.ts           #   Orchestration behind injected ports (queue, fan-out, toast routing)
 |   |   |   +-- toastReceipt.ts           #   Exclusive receipt file: toast at-most-once across VS Code windows
 |   |   |   +-- WhatsNewService.ts        #   VS Code adapter + wireWhatsNew() (commands, TabManager hookup)
+|   |   +-- blocked-prompt/               #   Refused prompts (UserPromptSubmit hook): text, suspected fragments, saved file
+|   |   |   +-- blockedPromptDetails.ts   #   Per-tab service: details for live blocks and restored history
+|   |   |   +-- blockedPromptPublishGate.ts # Pure: keeps details of a replaced session out of the next one
+|   |   |   +-- blockedPromptPublisher.ts #   Posts promptBlocked (typed: same tick), binds it to its session, closing result
+|   |   |   +-- blockedPromptRecovery.ts  #   Pure: text of a refused automatic prompt from the session file's queue records
+|   |   |   +-- sessionNoticeScanner.ts   #   Streams a live session file through the recovery index
+|   |   |   +-- blockedPromptSuspects.ts  #   Local guesses at the sensitive fragment, with context
+|   |   |   +-- blockedPromptFile.ts      #   Refused-text file: write, reuse, 30-day pruning, path guard
 |   |   +-- claude-remote/                #   Remote Control (Phone & Web): share a chat tab's own session with claude.ai/code
 |   |   |   +-- tabRemoteControl.ts       #   Pure per-tab state machine (serialized enable/disable, reattach, recovery)
 |   |   |   +-- claudeRemoteLogic.ts      #   Pure: link validation, response parsing, session title
@@ -354,6 +362,7 @@ claude-code-mirror/
 |       |   +-- AuditLogPanel.tsx         #   Interactive audit log and compliance evidence viewer
 |       |   +-- ChatView/
 |       |   |   +-- MessageList.tsx       #   Scrollable message list with scroll-to-bottom button, checkpoint dispatch, interleaved compact dividers
+|       |   |   +-- BlockedPromptDetails.tsx #  Blocked prompt: refused text, file link, suspected fragments, origin chip
 |       |   |   +-- MessageBubble.tsx     #   Single message with content blocks and per-turn checkpoint revert/redo affordances
 |       |   |   +-- CompactDivider.tsx    #   Inline "Compacting context…" / "Context compacted" divider (manual /compact + CLI auto-compact)
 |       |   |   +-- StreamingText.tsx     #   In-progress text with cursor
@@ -514,7 +523,7 @@ claude-code-mirror/
 |       |   +-- modelContextLimits.ts     #   Context window heuristics for Claude/Codex/Gemini models
 |       |   +-- messageTimestamp.ts       #   formatMessageTimestamp() - chat message header time as `dd/mm Ddd HH:MM`
 |       |   +-- animationBudget.ts        #   One-minute animation budget: DECORATIVE_ANIMATION_BUDGET_MS + isPastAnimationBudget() (settled messages)
-|       |   +-- promptBlock.ts            #   Blocked-prompt chat helpers (target bubble, fork index, reason/link display)
+|       |   +-- promptBlock.ts            #   Blocked-prompt chat helpers (target bubble, fork index, fragment marking, reason/link display)
 |       +-- data/
 |           +-- slashCommands.ts          #   Static slash-command catalog (grouped) + filter/parse/native-route helpers
 +-- sr-ptd-skill/                         # Bundled SR-PTD skill (installed to ~/.claude/skills/)
@@ -713,7 +722,7 @@ Workstream Map parity: `CodexMessageHandler` receives the shared `WorkstreamMana
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/STREAM_JSON_PROTOCOL.md`
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/CONTROL_PROTOCOL_PERMISSIONS.md`
 
-**Blocked Prompt Notice** - When a `UserPromptSubmit` hook (typically an organization security policy) refuses a prompt, the bubble is marked "נחסמה" with the hook's reason and a "בקש אישור" button for the appeal link, live and again when the session is reopened (restored from the session file). The closing `num_turns: 0` result records no turn; the refused text is never passed on to summaries, handoffs or Remote Control callers. Claude tabs only.
+**Blocked Prompt Notice** - When a `UserPromptSubmit` hook (typically an organization security policy) refuses a prompt, typed or automatic (a background agent's report), the bubble is marked "נחסמה" with the hook's reason, an appeal button, the refused text, a link to a saved copy and locally suspected fragments, live and again when the session is reopened. The refused text is never passed on to summaries, handoffs or Remote Control callers. Claude tabs only.
 > Detail: `Kingdom_of_Claudes_Beloved_MDs/BLOCKED_PROMPT_NOTICE.md`
 
 **Markdown Rendering** - Text content in messages is rendered as formatted Markdown using `marked` (parser) and `DOMPurify` (sanitizer). Supports bold, italic, headers, lists, tables, blockquotes, inline code, links, and horizontal rules. Fenced code blocks are extracted first and rendered by `CodeBlock` (with copy/collapse); remaining text segments go through `MarkdownContent`. Bare file paths and URLs in rendered Markdown are linkified via DOM post-processing. `openFile` now normalizes pasted/link tokens (leading punctuation/wrappers), supports both `:line[:col]` and GitHub-style `#Lline[Ccol]` anchors, and falls back to basename/suffix lookup (including parent-folder lookup for `.xcodeproj`/`.xcworkspace` workspaces) before opening. Full RTL/Hebrew support with directional overrides for blockquotes, lists, and code.
@@ -918,6 +927,7 @@ Workstream Map parity: `CodexMessageHandler` receives the shared `WorkstreamMana
 | `claudeMirror.typingTheme` | `"neo-zen"` | Response rendering personality theme: "terminal-hacker", "retro", "zen", "neo-zen", or "clarity" (Clarity separates user input in blue, process in purple, and final answer in green) |
 | `claudeMirror.messageColorScheme` | `"default"` | Chat message background palette: "default" (blue/violet), "ocean" (teal/indigo), "sunset" (amber/rose), "mono" (subtle), or "off". Picked via the "Message colors" dropdown in the text settings panel. See `TYPING_PERSONALITY_THEMES.md` |
 | `claudeMirror.autoNameSessions` | `true` | Auto-generate tab names from first message (Claude: Haiku, Codex: one-shot codex exec) |
+| `claudeMirror.blockedPrompt.saveTextFile` | `true` | Save the text of a prompt a security hook refused to a local file (extension storage, deleted after 30 days) and link to it from the blocked bubble. See `BLOCKED_PROMPT_NOTICE.md` |
 | `claudeMirror.showWhatsNew` | `true` | After an update that ships announced features, show a one-time toast and the in-panel What's New banner. Off = silent; `ClaUi: What's New` still works. See `WHATS_NEW.md` |
 | `claudeMirror.activitySummary` | `true` | Periodically summarize tool activity in busy indicator via Haiku |
 | `claudeMirror.activitySummaryThreshold` | `3` | Tool uses before triggering an activity summary (1-10) |

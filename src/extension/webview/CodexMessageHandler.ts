@@ -1379,7 +1379,8 @@ export class CodexMessageHandler {
             msg.sessionId,
             msg.forkMessageIndex,
             msg.promptText,
-            msg.messages || []
+            msg.messages || [],
+            msg.promptWasBlocked === true
           );
           break;
 
